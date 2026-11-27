@@ -37,7 +37,7 @@ export default function TnaDashboardPage() {
       buyer: 'NORDIC APPAREL GROUP',
       style: 'NK-8841-B',
       taskName: 'Trims Delay Waiver Request',
-      requestedBy: 'Merchandiser (MOSTAFA)',
+      requestedBy: 'Merchandiser (REGARDS TECH)',
       date: '25-Nov-2026',
       reason: 'Care label delayed at port clearance by 2 days',
       pendingCount: 2,

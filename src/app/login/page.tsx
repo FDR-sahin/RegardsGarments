@@ -23,7 +23,7 @@ export default function LoginPage() {
     },
     {
       role: 'Production Merchandiser',
-      user: 'MOSTAFA',
+      user: 'REGARDSTECH',
       pass: '1234',
       badge: 'Styles, POs, Pre-Costing & Margins',
       icon: UserCheck,
@@ -168,7 +168,7 @@ export default function LoginPage() {
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. SUPERADMIN, MOSTAFA, PLANNER"
+                  placeholder="e.g. SUPERADMIN, REGARDSTECH, PLANNER"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   required
                 />

@@ -115,9 +115,16 @@ export const PRESET_USERS: Record<string, UserSession> = {
     roleName: 'System Super Admin',
     factory: 'Regards Fashion Ltd.',
   },
+  REGARDSTECH: {
+    username: 'REGARDSTECH',
+    name: 'REGARDS TECH',
+    role: 'MERCHANDISER',
+    roleName: 'Production Merchandiser',
+    factory: 'Regards Fashion Ltd.',
+  },
   MOSTAFA: {
-    username: 'MOSTAFA',
-    name: 'MOSTAFA ALAM',
+    username: 'REGARDSTECH',
+    name: 'REGARDS TECH',
     role: 'MERCHANDISER',
     roleName: 'Production Merchandiser',
     factory: 'Regards Fashion Ltd.',

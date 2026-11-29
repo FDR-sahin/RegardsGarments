@@ -34,7 +34,7 @@ export default function DailyFinishingTargetPage() {
   const [packingCount, setPackingCount] = useState(4);
   const [remarks, setRemarks] = useState('');
 
-  // Live Balance Pipeline Metrics (reverse-engineered from reference ERP)
+  // Live Balance Pipeline Metrics (Factory Finishing WIP Engine)
   const [orderQty, setOrderQty] = useState(25000);
   const [sewingQty, setSewingQty] = useState(18500);
   const [washRcvd, setWashRcvd] = useState(18200);

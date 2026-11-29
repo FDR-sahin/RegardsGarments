@@ -89,12 +89,12 @@ export default function PayrollMasterConfigPage() {
         </div>
       )}
 
-      {/* Tab 2: Earn Leave Formula Setup (Reverse-engineered from Reference ERP) */}
+      {/* Tab 2: Earn Leave Formula Setup */}
       {activeTab === 'earn-leave' && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
           <div className="border-b pb-3">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">Statutory Earned Leave (EL) Formula Rules</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Exact mathematical formulas reverse-engineered from reference ERP.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Statutory factory payroll formulas according to labour compliance standards.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">

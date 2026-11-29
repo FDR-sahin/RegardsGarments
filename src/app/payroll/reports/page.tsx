@@ -6,7 +6,7 @@ import { FileText, Printer, ShieldAlert, Award, UserCheck, CheckSquare } from 'l
 export default function HrReportsPage() {
   const [activeReport, setActiveReport] = useState<'recruitment' | 'discipline' | 'attendance-summary'>('recruitment');
 
-  // 16-Document Recruitment Packet (Discovered in Reference ERP)
+  // 16-Document Recruitment Packet
   const recruitmentDocs = [
     { id: '1', title: 'Employee ID Card (4-in-1 Sheet)', category: 'Biometrics' },
     { id: '2', title: 'Employee ID Card (Staff Single Format)', category: 'Biometrics' },

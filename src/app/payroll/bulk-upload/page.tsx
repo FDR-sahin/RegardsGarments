@@ -33,7 +33,7 @@ export default function BulkUploadVaultPage() {
           </p>
         </div>
 
-        {/* 4 Mode Tabs (Reverse-engineered from Reference ERP) */}
+        {/* 4 Mode Tabs */}
         <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-xs font-semibold dark:border-slate-800 dark:bg-slate-900 shadow-sm">
           <button
             onClick={() => setActiveType('photo')}

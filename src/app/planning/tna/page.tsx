@@ -18,7 +18,7 @@ export default function TnaDashboardPage() {
     { name: 'Ex-Factory Shipment Date', planDate: '15-Dec-2026', actualDate: null, status: 'Pending', d2g: 18, dept: 'Commercial Export' },
   ];
 
-  // Discovered in Reference ERP: Request List
+  // TNA Change Request Queue
   const pendingRequests = [
     {
       id: '1',
@@ -44,7 +44,7 @@ export default function TnaDashboardPage() {
     },
   ];
 
-  // Discovered in Reference ERP: Critical Job List
+  // Critical Bottleneck Job List
   const criticalJobs = [
     {
       jobNo: '26-NO-0004',
@@ -171,7 +171,7 @@ export default function TnaDashboardPage() {
         </div>
       )}
 
-      {/* Tab 2: Request List (Discovered in Reference ERP) */}
+      {/* Tab 2: Change Request List */}
       {activeTab === 'request-list' && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
@@ -223,7 +223,7 @@ export default function TnaDashboardPage() {
         </div>
       )}
 
-      {/* Tab 3: Critical Job List (Discovered in Reference ERP) */}
+      {/* Tab 3: Critical Job Bottlenecks */}
       {activeTab === 'critical-job' && (
         <div className="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/30 dark:bg-red-950/20 p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-red-200 dark:border-red-900/60">

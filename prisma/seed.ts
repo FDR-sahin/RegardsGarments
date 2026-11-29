@@ -7,10 +7,10 @@ async function main() {
 
   // 1. Buyers
   const buyers = [
-    { code: 'AURORA TEXTILES', name: 'AURORA TEXTILES', country: 'France', contactPerson: 'Pierre Dubois', email: 'purchasing@auchan.fr' },
-    { code: 'ZENITH APPAREL', name: 'ZENITH APPAREL CO.', country: 'Italy', contactPerson: 'Marco Rossi', email: 'production@sabor.it' },
-    { code: 'CNA', name: 'VANGUARD FASHION LTD.', country: 'Germany', contactPerson: 'Hans Weber', email: 'orders@cna.de' },
-    { code: 'SUMMIT WEAR', name: 'SUMMIT WEAR INC.', country: 'Spain', contactPerson: 'Sofia Gomez', email: 'info@antargo.es' },
+    { code: 'AURORA TEXTILES', name: 'AURORA TEXTILES', country: 'France', contactPerson: 'Pierre Dubois', email: 'purchasing@aurora.fr' },
+    { code: 'ZENITH APPAREL', name: 'ZENITH APPAREL CO.', country: 'Italy', contactPerson: 'Marco Rossi', email: 'production@zenithapparel.it' },
+    { code: 'CNA', name: 'VANGUARD FASHION LTD.', country: 'Germany', contactPerson: 'Hans Weber', email: 'orders@vanguardfashion.de' },
+    { code: 'SUMMIT WEAR', name: 'SUMMIT WEAR INC.', country: 'Spain', contactPerson: 'Sofia Gomez', email: 'info@summitwear.es' },
   ];
 
   for (const b of buyers) {

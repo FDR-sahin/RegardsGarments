@@ -122,13 +122,6 @@ export const PRESET_USERS: Record<string, UserSession> = {
     roleName: 'Production Merchandiser',
     factory: 'Regards Fashion Ltd.',
   },
-  MOSTAFA: {
-    username: 'REGARDSTECH',
-    name: 'REGARDS TECH',
-    role: 'MERCHANDISER',
-    roleName: 'Production Merchandiser',
-    factory: 'Regards Fashion Ltd.',
-  },
   PLANNER: {
     username: 'PLANNER',
     name: 'KAMAL HOSSAIN',

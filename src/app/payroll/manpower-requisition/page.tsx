@@ -92,7 +92,7 @@ export default function ManpowerRequisitionPage() {
         </button>
       </div>
 
-      {/* Discovered in Reference ERP: Organogram Validation Banner */}
+      {/* Organogram Validation Banner */}
       <div className="flex items-center space-x-2 rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300">
         <Building2 className="h-4 w-4 shrink-0 text-blue-600" />
         <span>

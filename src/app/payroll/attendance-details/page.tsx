@@ -1,14 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Clock, Search, Filter, Calendar, CheckCircle2, AlertTriangle, ArrowUpDown } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Clock, Search, Filter, Calendar, CheckCircle2, AlertTriangle, ArrowUpDown, Plus } from 'lucide-react';
 
 export default function AttendanceDetailsPage() {
   const [selectedDate, setSelectedDate] = useState('2026-11-27');
   const [selectedDept, setSelectedDept] = useState('All');
   const [searchCode, setSearchCode] = useState('');
 
-  const attendanceRecords = [
+  const [attendanceRecords, setAttendanceRecords] = useState([
     {
       id: '1',
       date: '27-Nov-2026',
@@ -73,7 +73,74 @@ export default function AttendanceDetailsPage() {
       earlyOut: false,
       status: 'A',
     },
-  ];
+  ]);
+
+  const [isPunchOpen, setIsPunchOpen] = useState(false);
+  const [punchEmpCode, setPunchEmpCode] = useState('EMP-00102');
+  const [punchIn, setPunchIn] = useState('08:00 AM');
+  const [punchOut, setPunchOut] = useState('06:00 PM');
+  const [punchStatus, setPunchStatus] = useState('P');
+  const [punchOt, setPunchOt] = useState(1.0);
+
+  const mapRecord = (r: any) => ({
+    id: r.id,
+    date: new Date(r.attendDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    empCode: r.empCode,
+    empName: r.employee?.empName || r.empCode,
+    designation: r.employee?.designation || 'Worker',
+    department: r.employee?.department || 'Sewing',
+    shift: r.shiftName || 'General 8H',
+    inTime: r.inTime || '-',
+    lateMin: Number(r.lateMinutes || 0),
+    outTime: r.outTime || '-',
+    workingHours: Number(r.workingHours || 0),
+    otHours: Number(r.overtimeHours || 0),
+    earlyOut: Boolean(r.earlyOut),
+    status: r.status || 'P',
+  });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=attendance')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setAttendanceRecords(json.data.map(mapRecord));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleLogPunch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsPunchOpen(false);
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            entity: 'attendance',
+            data: {
+              empCode: punchEmpCode,
+              attendDate: selectedDate,
+              inTime: punchIn,
+              outTime: punchOut,
+              status: punchStatus,
+              overtimeHours: Number(punchOt),
+              workingHours: punchStatus === 'A' ? 0 : 8,
+              lateMinutes: punchStatus === 'L' ? 15 : 0,
+            },
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            const mapped = mapRecord(json.data);
+            setAttendanceRecords((prev) => [mapped, ...prev.filter((item) => item.empCode !== mapped.empCode)]);
+          }
+        }
+      } catch {}
+    }
+  };
 
   const filtered = attendanceRecords.filter((rec) => {
     const matchDept = selectedDept === 'All' || rec.department === selectedDept;
@@ -127,6 +194,13 @@ export default function AttendanceDetailsPage() {
               className="rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
+          <button
+            onClick={() => setIsPunchOpen(true)}
+            className="flex items-center space-x-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Log Punch</span>
+          </button>
         </div>
       </div>
 
@@ -215,6 +289,82 @@ export default function AttendanceDetailsPage() {
           </tbody>
         </table>
       </div>
+
+      {isPunchOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Record Biometric Punch</h3>
+            <form onSubmit={handleLogPunch} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Employee Code</label>
+                <input
+                  type="text"
+                  required
+                  value={punchEmpCode}
+                  onChange={(e) => setPunchEmpCode(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">In Time</label>
+                  <input
+                    type="text"
+                    value={punchIn}
+                    onChange={(e) => setPunchIn(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Out Time</label>
+                  <input
+                    type="text"
+                    value={punchOut}
+                    onChange={(e) => setPunchOut(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                  <select
+                    value={punchStatus}
+                    onChange={(e) => setPunchStatus(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    <option value="P">Present (P)</option>
+                    <option value="L">Late (L)</option>
+                    <option value="A">Absent (A)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">OT Hours</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={punchOt}
+                    onChange={(e) => setPunchOt(Number(e.target.value))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end space-x-2 pt-3 border-t dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsPunchOpen(false)}
+                  className="rounded-lg border px-4 py-1.5 font-semibold text-slate-600 dark:text-slate-400"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-lg bg-blue-600 px-4 py-1.5 font-semibold text-white">
+                  Save Punch to DB
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

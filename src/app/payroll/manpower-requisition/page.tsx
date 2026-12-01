@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FileText, Plus, CheckCircle2, Clock, XCircle, AlertCircle, Building2 } from 'lucide-react';
 
 export default function ManpowerRequisitionPage() {
@@ -46,11 +46,52 @@ export default function ManpowerRequisitionPage() {
   const [newRequired, setNewRequired] = useState(2);
   const [remarks, setRemarks] = useState('');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const mapReq = (r: any) => ({
+    id: r.id,
+    reqNo: r.requisitionNo,
+    unit: r.unit || 'Regards Fashion Ltd.',
+    reqDate: new Date(r.requisitionDate || Date.now()).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    department: r.department,
+    section: r.section,
+    line: r.lineNumber || '-',
+    existing: r.existingCount,
+    budget: r.budgetCount,
+    newRequired: r.requiredCount,
+    createdBy: 'HR & Planning User',
+    approvedBy: r.status === 'Approved' ? 'MD. NAIMUR RAHMAN (Super Admin)' : 'Pending Level-1 Signoff',
+    status: r.status || 'Pending',
+  });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=manpowerRequisitions')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setRequisitions(json.data.map(mapReq));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const tempId = Date.now().toString();
     const nextSerial = `RFL-MPREQ-000000${requisitions.length + 1}`;
+    const payload = {
+      unit: 'Regards Fashion Ltd.',
+      department,
+      section,
+      line,
+      existing: Number(existing),
+      budget: Number(budget),
+      newRequired: Number(newRequired),
+      remarks,
+    };
     const newReq = {
-      id: Date.now().toString(),
+      id: tempId,
       reqNo: nextSerial,
       unit: 'Regards Fashion Ltd.',
       reqDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -64,8 +105,25 @@ export default function ManpowerRequisitionPage() {
       approvedBy: 'Level 2 Reviewer',
       status: 'Pending',
     };
-    setRequisitions([newReq, ...requisitions]);
+    setRequisitions((prev) => [newReq, ...prev]);
     setIsModalOpen(false);
+    setRemarks('');
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'manpowerRequisition', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setRequisitions((prev) => prev.map((r) => (r.id === tempId ? mapReq(json.data) : r)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import StylesClient from './StylesClient';
 
+export const dynamic = 'force-dynamic';
+
 export default async function StylesPage() {
   const [styles, buyers] = await Promise.all([
     prisma.style.findMany({

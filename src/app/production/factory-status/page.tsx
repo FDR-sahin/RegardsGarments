@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma';
+
+export const dynamic = 'force-dynamic';
 import { Activity, Scissors, Layers, CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
 
 

@@ -15,17 +15,17 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
   const [smv, setSmv] = useState(6.5);
   const [fobPrice, setFobPrice] = useState(3.5);
 
-  const handleAddStyle = (e: React.FormEvent) => {
+  const handleAddStyle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!styleNo) {
       alert('Style No is required');
       return;
     }
 
-    const selectedBuyer = buyers.find((b) => b.id === buyerId) || { name: 'AURORA TEXTILES' };
-
-    const newStyle = {
-      id: Math.random().toString(),
+    const selectedBuyer = buyers.find((b) => b.id === buyerId) || buyers[0] || { id: buyerId, name: 'AURORA TEXTILES' };
+    const tempId = Math.random().toString();
+    const payload = {
+      buyerId: selectedBuyer.id || buyerId,
       styleNo,
       description,
       productType,
@@ -33,17 +33,36 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
       department,
       smv: Number(smv),
       fobPrice: Number(fobPrice),
+    };
+
+    const newStyle = {
+      id: tempId,
+      ...payload,
       buyer: selectedBuyer,
-      fabricBoms: [
-        { id: '1', fabricStructure: 'Single Jersey', gsm: 160 },
-      ],
+      fabricBoms: [{ id: '1', fabricStructure: 'Single Jersey', gsm: 160 }],
       _count: { purchaseOrders: 0 },
     };
 
-    setStyles([newStyle, ...styles]);
+    setStyles((prev) => [newStyle, ...prev]);
     setIsModalOpen(false);
     setStyleNo('');
     setDescription('');
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'style', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setStyles((prev) => prev.map((s) => (s.id === tempId ? json.data : s)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

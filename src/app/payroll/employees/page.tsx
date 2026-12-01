@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Users, Plus, Search, ShieldCheck, CreditCard, Phone, Mail } from 'lucide-react';
 
 export default function EmployeeDirectoryPage() {
@@ -62,11 +62,41 @@ export default function EmployeeDirectoryPage() {
   const [grossSalary, setGrossSalary] = useState(16000);
   const [proximityCard, setProximityCard] = useState('CRD-88245');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const formatEmp = (e: any) => ({
+    id: e.id,
+    empCode: e.empCode,
+    empName: e.empName,
+    designation: e.designation,
+    department: e.department,
+    section: e.section,
+    category: e.category,
+    grossSalary: Number(e.grossSalary),
+    joiningDate: new Date(e.dateOfJoining || Date.now()).toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }),
+    proximityCard: e.proximityCard || '-',
+    payMode: e.payMode || 'Bank Transfer (DBBL)',
+    phone: e.phone || '+880 1700 000000',
+    status: e.status || 'Active',
+  });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=employees')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setEmployees(json.data.map(formatEmp));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!empName.trim()) return;
-    const newEmp = {
-      id: Date.now().toString(),
+    const tempId = Date.now().toString();
+    const payload = {
       empCode,
       empName,
       designation,
@@ -74,14 +104,35 @@ export default function EmployeeDirectoryPage() {
       section,
       category,
       grossSalary: Number(grossSalary),
-      joiningDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       proximityCard,
+    };
+    const newEmp = {
+      id: tempId,
+      ...payload,
+      joiningDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       payMode: 'Bank Transfer (DBBL)',
       phone: '+880 1700 000000',
       status: 'Active',
     };
-    setEmployees([newEmp, ...employees]);
+    setEmployees((prev) => [newEmp, ...prev]);
     setIsModalOpen(false);
+    setEmpName('');
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'employee', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setEmployees((prev) => prev.map((item) => (item.id === tempId ? formatEmp(json.data) : item)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, Plus, Search, CheckCircle2, TrendingUp, AlertTriangle } from 'lucide-react';
 
 export default function ManpowerBudgetPage() {
@@ -20,23 +20,59 @@ export default function ManpowerBudgetPage() {
   const [budget, setBudget] = useState(50);
   const [existing, setExisting] = useState(45);
 
-  const handleAdd = (e: React.FormEvent) => {
+  const mapBudget = (b: any) => ({
+    id: b.id,
+    unit: b.unit || 'Regards Fashion Ltd.',
+    category: b.empCategory || 'Worker',
+    department: b.department,
+    section: b.section,
+    line: b.lineNumber || '-',
+    group: b.designationGroup,
+    existing: Number(b.existingManpower),
+    budget: Number(b.budgetManpower),
+  });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=manpowerBudgets')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setBudgets(json.data.map(mapBudget));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBudgets([
-      ...budgets,
-      {
-        id: Date.now().toString(),
-        unit: 'Regards Fashion Ltd.',
-        category: 'Worker',
-        department,
-        section,
-        line,
-        group,
-        existing: Number(existing),
-        budget: Number(budget),
-      },
-    ]);
+    const tempId = Date.now().toString();
+    const payload = {
+      unit: 'Regards Fashion Ltd.',
+      category: 'Worker',
+      department,
+      section,
+      line,
+      group,
+      existing: Number(existing),
+      budget: Number(budget),
+    };
+    setBudgets((prev) => [{ id: tempId, ...payload }, ...prev]);
     setIsModalOpen(false);
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'manpowerBudget', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setBudgets((prev) => prev.map((b) => (b.id === tempId ? mapBudget(json.data) : b)));
+          }
+        }
+      } catch {}
+    }
   };
 
   const totalExisting = budgets.reduce((acc, b) => acc + b.existing, 0);

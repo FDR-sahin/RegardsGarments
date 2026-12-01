@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { DollarSign, Percent, Calculator } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 
 export default async function CostingPage() {
   const styles = await prisma.style.findMany({
@@ -17,7 +19,7 @@ export default async function CostingPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">18-Column Pre-Costing & Profit Engine</h1>
           <p className="text-xs text-slate-500">
-            Reverse-engineered mathematical costing breakdown: Fabric, Trims, Wash, Print, CM, Overhead, and Profit Margin.
+            Mathematical costing breakdown: Fabric, Trims, Wash, Print, CM, Overhead, and Profit Margin.
           </p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, Clock, AlertCircle, ShieldCheck } from 'lucide-react';
 
 export default function LeaveApprovalPage() {
@@ -35,16 +35,61 @@ export default function LeaveApprovalPage() {
 
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const handleApprove = (id: string, empName: string) => {
-    setPendingApprovals(pendingApprovals.filter((p) => p.id !== id));
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=leaveApplications')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data) {
+          const pending = json.data
+            .filter((l: any) => l.status === 'Pending')
+            .map((l: any) => ({
+              id: l.id,
+              empCode: l.empCode,
+              empName: l.employee?.empName || 'Factory Employee',
+              dept: l.employee?.department || 'Production',
+              line: l.employee?.section || '-',
+              leaveType: l.leaveType,
+              dates: `${new Date(l.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} (${l.totalDays} Days)`,
+              balanceBefore: '10 Days',
+              reason: l.reason,
+              currentStage: `Level ${l.currentLevel} Review`,
+              nextStage: 'Level 1 Final Approver',
+            }));
+          setPendingApprovals(pending);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleApprove = async (id: string, empName: string) => {
+    setPendingApprovals((prev) => prev.filter((p) => p.id !== id));
     setActionSuccess(`Leave approved successfully for ${empName}`);
     setTimeout(() => setActionSuccess(null), 3000);
+    if (typeof fetch === 'function') {
+      try {
+        await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'leaveAction', data: { id, action: 'approve' } }),
+        });
+      } catch {}
+    }
   };
 
-  const handleReject = (id: string, empName: string) => {
-    setPendingApprovals(pendingApprovals.filter((p) => p.id !== id));
+  const handleReject = async (id: string, empName: string) => {
+    setPendingApprovals((prev) => prev.filter((p) => p.id !== id));
     setActionSuccess(`Leave request rejected for ${empName}`);
     setTimeout(() => setActionSuccess(null), 3000);
+    if (typeof fetch === 'function') {
+      try {
+        await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'leaveAction', data: { id, action: 'reject' } }),
+        });
+      } catch {}
+    }
   };
 
   return (

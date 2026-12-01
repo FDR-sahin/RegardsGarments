@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Layers, Plus, ArrowDown, UserCheck, ShieldCheck, CheckCircle2, Trash2 } from 'lucide-react';
 
 export default function ApprovalGroupsPage() {
@@ -33,11 +33,35 @@ export default function ApprovalGroupsPage() {
   const [approvalType, setApprovalType] = useState('Leave Application');
   const [levelsCount, setLevelsCount] = useState(2);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const mapGroup = (g: any) => ({
+    id: g.id,
+    groupName: g.groupName,
+    factory: g.factoryName || 'Regards Fashion Ltd.',
+    approvalType: g.approvalType,
+    levels: (g.members || []).map((m: any) => ({
+      level: m.levelNumber,
+      title: m.userRole,
+      user: m.username,
+    })),
+  });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=approvalGroups')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setGroups(json.data.map(mapGroup));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!groupName.trim()) return;
+    const tempId = Date.now().toString();
+    const payload = { groupName, approvalType, levelsCount };
     const newGroup = {
-      id: Date.now().toString(),
+      id: tempId,
       groupName,
       factory: 'Regards Fashion Ltd.',
       approvalType,
@@ -46,9 +70,25 @@ export default function ApprovalGroupsPage() {
         { level: 1, title: 'Level 1 Final Signoff', user: 'MD. NAIMUR RAHMAN (Super Admin)' },
       ],
     };
-    setGroups([...groups, newGroup]);
+    setGroups((prev) => [newGroup, ...prev]);
     setGroupName('');
     setIsModalOpen(false);
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'approvalGroup', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setGroups((prev) => prev.map((g) => (g.id === tempId ? mapGroup(json.data) : g)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

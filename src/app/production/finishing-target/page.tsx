@@ -109,9 +109,34 @@ export default function DailyFinishingTargetPage() {
     setIsAddModalOpen(false);
   };
 
-  const handleSaveAll = () => {
+  const handleSaveAll = async () => {
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2500);
+    if (typeof fetch === 'function') {
+      try {
+        await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            entity: 'finishingTarget',
+            data: {
+              factory,
+              floor,
+              lineNo,
+              dateTime,
+              targetHour,
+              targetEffi,
+              qualityCount,
+              ironCount,
+              suckerCount,
+              polyCount,
+              packingCount,
+              remarks,
+            },
+          }),
+        });
+      } catch {}
+    }
   };
 
   return (

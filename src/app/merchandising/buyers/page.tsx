@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import BuyersClient from './BuyersClient';
 
+export const dynamic = 'force-dynamic';
+
 export default async function BuyersPage() {
   const buyers = await prisma.buyer.findMany({
     include: {

@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import PurchaseOrdersClient from './PurchaseOrdersClient';
 
+export const dynamic = 'force-dynamic';
+
 export default async function PurchaseOrdersPage() {
   const [purchaseOrders, buyers, styles] = await Promise.all([
     prisma.purchaseOrder.findMany({

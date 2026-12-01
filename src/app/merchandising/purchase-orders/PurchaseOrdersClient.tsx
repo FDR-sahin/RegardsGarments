@@ -22,35 +22,59 @@ export default function PurchaseOrdersClient({
   const [unitPrice, setUnitPrice] = useState(3.45);
   const [shipmentDate, setShipmentDate] = useState('2026-12-20');
 
-  const handleAddPo = (e: React.FormEvent) => {
+  const handleAddPo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!poNo) {
       alert('PO Number is required');
       return;
     }
 
-    const selectedBuyer = buyers.find((b) => b.id === buyerId) || { name: 'AURORA TEXTILES' };
-    const selectedStyle = styles.find((s) => s.id === styleId) || { styleNo: 'PU0481UOAY17' };
+    const selectedBuyer = buyers.find((b) => b.id === buyerId) || buyers[0] || { id: buyerId, name: 'AURORA TEXTILES' };
+    const selectedStyle = styles.find((s) => s.id === styleId) || styles[0] || { id: styleId, styleNo: 'PU0481UOAY17' };
+    const tempId = Math.random().toString();
 
-    const newPo = {
-      id: Math.random().toString(),
+    const payload = {
+      buyerId: selectedBuyer.id || buyerId,
+      styleId: selectedStyle.id || styleId,
       poNo,
       jobNo,
       orderQty: Number(orderQty),
       unitPrice: Number(unitPrice),
+      shipmentDate,
+    };
+
+    const newPo = {
+      id: tempId,
+      ...payload,
       shipmentDate: new Date(shipmentDate),
       status: 'Confirmed',
       buyer: selectedBuyer,
       style: selectedStyle,
       colorBreakdowns: [
-        { colorName: 'NAVY', sizeLabel: 'M', quantity: 5000 },
-        { colorName: 'NAVY', sizeLabel: 'L', quantity: 5000 },
+        { colorName: 'NAVY', sizeLabel: 'M', quantity: Math.floor(Number(orderQty) / 2) },
+        { colorName: 'NAVY', sizeLabel: 'L', quantity: Math.ceil(Number(orderQty) / 2) },
       ],
     };
 
-    setPurchaseOrders([newPo, ...purchaseOrders]);
+    setPurchaseOrders((prev) => [newPo, ...prev]);
     setIsModalOpen(false);
     setPoNo('');
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'purchaseOrder', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setPurchaseOrders((prev) => prev.map((p) => (p.id === tempId ? json.data : p)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

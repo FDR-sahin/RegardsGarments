@@ -13,31 +13,52 @@ export default function BuyersClient({ initialBuyers }: { initialBuyers: any[] }
   const [email, setEmail] = useState('');
   const [incoterms, setIncoterms] = useState('FOB');
 
-  const handleAddBuyer = (e: React.FormEvent) => {
+  const handleAddBuyer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code || !name) {
       alert('Buyer Code and Name are required.');
       return;
     }
 
-    const newBuyer = {
-      id: Math.random().toString(),
+    const tempId = Math.random().toString();
+    const payload = {
       code: code.toUpperCase(),
       name,
       country,
       contactPerson,
       email,
       incoterms,
+    };
+
+    const newBuyer = {
+      id: tempId,
+      ...payload,
       _count: { styles: 0, purchaseOrders: 0 },
     };
 
-    setBuyers([newBuyer, ...buyers]);
+    setBuyers((prev) => [newBuyer, ...prev]);
     setIsModalOpen(false);
     setCode('');
     setName('');
     setCountry('');
     setContactPerson('');
     setEmail('');
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'buyer', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setBuyers((prev) => prev.map((b) => (b.id === tempId ? json.data : b)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

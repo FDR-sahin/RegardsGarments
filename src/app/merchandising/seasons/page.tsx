@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Plus } from 'lucide-react';
 
 export default function SeasonMasterPage() {
@@ -16,23 +16,44 @@ export default function SeasonMasterPage() {
   const [seasonCode, setSeasonCode] = useState('');
   const [remarks, setRemarks] = useState('');
 
-  const handleAdd = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=seasons')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setSeasons(json.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!seasonName.trim()) return;
-    setSeasons([
-      ...seasons,
-      {
-        id: Date.now().toString(),
-        buyer,
-        seasonName,
-        seasonCode: seasonCode || seasonName.slice(0, 4).toUpperCase(),
-        remarks,
-        status: 'Active',
-      },
-    ]);
+    const tempId = Date.now().toString();
+    const payload = {
+      buyer,
+      seasonName,
+      seasonCode: seasonCode || seasonName.slice(0, 4).toUpperCase(),
+      remarks,
+    };
+    setSeasons((prev) => [{ id: tempId, ...payload, status: 'Active' }, ...prev]);
     setSeasonName('');
     setSeasonCode('');
     setIsModalOpen(false);
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'season', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) setSeasons((prev) => prev.map((s) => (s.id === tempId ? json.data : s)));
+        }
+      } catch {}
+    }
   };
 
   return (

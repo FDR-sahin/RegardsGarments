@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tag, Plus, CheckCircle2 } from 'lucide-react';
 
 export default function BuyerBrandPage() {
@@ -15,13 +15,39 @@ export default function BuyerBrandPage() {
   const [brandName, setBrandName] = useState('');
   const [remarks, setRemarks] = useState('');
 
-  const handleAdd = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=buyerBrands')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setBrands(json.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!brandName.trim()) return;
-    setBrands([...brands, { id: Date.now().toString(), buyer, brandName, remarks, status: 'Active' }]);
+    const tempId = Date.now().toString();
+    const payload = { buyer, brandName, remarks };
+    setBrands((prev) => [{ id: tempId, buyer, brandName, remarks, status: 'Active' }, ...prev]);
     setBrandName('');
     setRemarks('');
     setIsModalOpen(false);
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'buyerBrand', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) setBrands((prev) => prev.map((b) => (b.id === tempId ? json.data : b)));
+        }
+      } catch {}
+    }
   };
 
   return (

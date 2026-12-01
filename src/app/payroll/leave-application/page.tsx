@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Plus, Clock, CheckCircle2, UserCheck, AlertCircle } from 'lucide-react';
 
 export default function LeaveApplicationPage() {
@@ -44,24 +44,76 @@ export default function LeaveApplicationPage() {
   const [reason, setReason] = useState('');
   const [isProxy, setIsProxy] = useState(false);
 
-  const handleApply = (e: React.FormEvent) => {
+  const mapLeave = (l: any) => ({
+    id: l.id,
+    empCode: l.empCode,
+    empName: l.employee?.empName || 'Factory Employee',
+    dept: l.employee?.department || 'Production',
+    leaveType: l.leaveType,
+    startDate: new Date(l.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    endDate: new Date(l.endDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    totalDays: l.totalDays,
+    reason: l.reason,
+    appliedBy: l.appliedBy || 'Self',
+    status: l.status,
+    level: l.finalApproved ? 'Level 1 Final Signoff' : `Level ${l.currentLevel} (In-Charge Review)`,
+  });
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    fetch('/api/erp?entity=leaveApplications')
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.data && json.data.length > 0) setLeaves(json.data.map(mapLeave));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newLeave = {
-      id: Date.now().toString(),
+    const tempId = Date.now().toString();
+    const payload = {
       empCode,
-      empName: 'Md. Al-Amin',
-      dept: 'Sewing',
       leaveType,
       startDate,
       endDate,
       totalDays: Number(totalDays),
-      reason,
+      reason: reason || 'Personal Leave',
       appliedBy: isProxy ? 'Proxy Line Supervisor' : 'Self',
+    };
+    const newLeave = {
+      id: tempId,
+      empCode,
+      empName: 'Factory Employee',
+      dept: 'Production',
+      leaveType,
+      startDate,
+      endDate,
+      totalDays: Number(totalDays),
+      reason: payload.reason,
+      appliedBy: payload.appliedBy,
       status: 'Pending',
       level: 'Level 2 (In-Charge Review)',
     };
-    setLeaves([newLeave, ...leaves]);
+    setLeaves((prev) => [newLeave, ...prev]);
     setIsModalOpen(false);
+    setReason('');
+
+    if (typeof fetch === 'function') {
+      try {
+        const res = await fetch('/api/erp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity: 'leaveApplication', data: payload }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.data) {
+            setLeaves((prev) => prev.map((l) => (l.id === tempId ? mapLeave(json.data) : l)));
+          }
+        }
+      } catch {}
+    }
   };
 
   return (

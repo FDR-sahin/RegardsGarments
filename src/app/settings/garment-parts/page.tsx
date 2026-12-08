@@ -19,10 +19,10 @@ export default async function GarmentPartsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-4">
+      <div className="rounded-lg border border-[#cbd5e1] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 font-semibold text-slate-600">
+            <thead className="border-b border-[#cbd5e1] dark:border-slate-800 bg-[#d8e6f8] font-bold text-[#0f172a] dark:bg-slate-800 dark:text-white">
               <tr>
                 <th className="py-2.5 px-3 text-center">#SL</th>
                 <th className="py-2.5 px-3">Garment Part Name</th>

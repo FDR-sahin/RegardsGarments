@@ -76,17 +76,17 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center space-x-2 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition-colors"
+          className="inline-flex items-center space-x-2 rounded-md bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#0952cc] transition-colors"
         >
           <Plus className="h-4 w-4" />
           <span>New Style Entry</span>
         </button>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-lg border border-[#cbd5e1] bg-white shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+            <thead className="border-b border-[#cbd5e1] bg-[#d8e6f8] font-bold text-[#0f172a]">
               <tr>
                 <th className="py-3 px-4">Style No</th>
                 <th className="py-3 px-4">Buyer</th>

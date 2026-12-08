@@ -1,90 +1,241 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Building2,
   Search,
   Moon,
   Sun,
   Bell,
-  LayoutDashboard,
+  Briefcase,
   Layers,
   Scissors,
-  Shirt,
   CalendarDays,
-  FileSpreadsheet,
   Settings,
   ChevronDown,
-  LogOut,
-  Sliders,
-  DollarSign,
-  Activity,
-  CheckCircle2,
-  Package,
-  Sparkles,
+  ChevronRight,
+  ChevronsUpDown,
+  PanelLeft,
+  Home,
+  Check,
+  Folder,
   ShieldAlert,
-  ShieldCheck,
-  Lock,
+  IdCard,
   Users,
 } from 'lucide-react';
 import { PRESET_USERS, UserSession, RoleDefinition, INITIAL_ROLES, isPathAllowedForRole } from '@/lib/rbac';
+import ErpChatbot from '@/components/ErpChatbot';
+
+interface NavLeaf {
+  name: string;
+  href: string;
+}
+
+interface NavFolder {
+  name: string;
+  items: NavLeaf[];
+}
+
+interface NavGroup {
+  name: string;
+  icon: React.ComponentType<{ className?: string }>;
+  href?: string;
+  items?: NavLeaf[];
+  folders?: NavFolder[];
+}
+
+const ALL_NAVIGATION: NavGroup[] = [
+  {
+    name: 'Management',
+    icon: Briefcase,
+    href: '/dashboard',
+  },
+  {
+    name: 'Master Settings',
+    icon: Settings,
+    items: [
+      { name: 'Roles & Security RBAC', href: '/settings/roles' },
+      { name: 'Approval Workflow Groups', href: '/settings/approval-groups' },
+      { name: 'Job Serial Format', href: '/settings/job-serial-format' },
+      { name: 'Cutting Limit Set', href: '/settings/cutting-limit' },
+      { name: 'Garment Parts (11 Panels)', href: '/settings/garment-parts' },
+    ],
+  },
+  {
+    name: 'Merchandising',
+    icon: Layers,
+    items: [
+      { name: 'Buyer Setup', href: '/merchandising/buyers' },
+      { name: 'Buyer Brand Setup', href: '/merchandising/buyer-brands' },
+      { name: 'Buying Agent Setup', href: '/merchandising/buying-agents' },
+      { name: 'Style Master & BOM', href: '/merchandising/styles' },
+      { name: 'Set Breakdown', href: '/merchandising/set-breakdown' },
+      { name: 'Size Library Master', href: '/merchandising/sizes' },
+      { name: 'Season Master', href: '/merchandising/seasons' },
+      { name: 'Purchase Order Entry', href: '/merchandising/purchase-orders' },
+      { name: 'PO Combine (Job PO)', href: '/merchandising/po-combine' },
+      { name: 'Work Orders (8 Types)', href: '/merchandising/work-orders' },
+      { name: 'Pre-Costing Summary', href: '/merchandising/costing' },
+    ],
+  },
+  {
+    name: 'GMT Production',
+    icon: Scissors,
+    items: [
+      { name: 'Daily Cutting Target', href: '/production/cutting-target' },
+      { name: 'Daily Sewing Target', href: '/production/sewing-target' },
+      { name: 'Daily Finishing Target', href: '/production/finishing-target' },
+      { name: 'Hourly TV Sewing Board', href: '/production/hourly-board' },
+      { name: 'Hourly TV Finishing Board', href: '/production/hourly-finishing-board' },
+      { name: 'Sewing Efficiency Report', href: '/production/sewing-efficiency' },
+      { name: 'Factory Production Pipeline', href: '/production/factory-status' },
+      { name: 'GMT Employee Roster Bridge', href: '/production/gmt-hrm' },
+    ],
+  },
+  {
+    name: 'Planning',
+    icon: CalendarDays,
+    items: [
+      { name: 'TNA Dashboard', href: '/planning/tna' },
+      { name: 'Missing Actual Date Engine', href: '/planning/missing-dates' },
+    ],
+  },
+  {
+    name: 'IE',
+    icon: Users,
+    items: [
+      { name: 'Pre-Costing & SMV Engine', href: '/merchandising/costing' },
+      { name: 'Line Balancing & Sewing Target', href: '/production/sewing-target' },
+      { name: 'Sewing Efficiency & CM Report', href: '/production/sewing-efficiency' },
+    ],
+  },
+  {
+    name: 'Payroll',
+    icon: IdCard,
+    folders: [
+      {
+        name: 'Manpower',
+        items: [
+          { name: 'Manpower Lock Budget', href: '/payroll/manpower-budget' },
+          { name: 'Manpower Requisition', href: '/payroll/manpower-requisition' },
+        ],
+      },
+      {
+        name: 'Attendance Correction',
+        items: [
+          { name: 'Attendance Details', href: '/payroll/attendance-details' },
+          { name: 'Manual Attendance & Tour', href: '/payroll/tour-entry' },
+        ],
+      },
+      {
+        name: 'Employee Information',
+        items: [
+          { name: 'Employee Information Entry', href: '/payroll/employees' },
+          { name: 'Bulk Biometric & Image Upload', href: '/payroll/bulk-upload' },
+        ],
+      },
+      {
+        name: 'Leave Management',
+        items: [
+          { name: 'Leave Application', href: '/payroll/leave-application' },
+          { name: 'Leave Approval Console', href: '/payroll/leave-approval' },
+          { name: 'HR Reference Masters', href: '/payroll/master-config' },
+          { name: 'HR & Recruitment Reports', href: '/payroll/reports' },
+        ],
+      },
+    ],
+  },
+];
+
+function getAllLeaves(group: NavGroup): NavLeaf[] {
+  if (group.items) return group.items;
+  if (group.folders) return group.folders.flatMap((f) => f.items);
+  return [];
+}
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [company, setCompany] = useState('Regards Fashion Ltd.');
+  const [company, setCompany] = useState('REGARDS FASHION LTD.');
   const [searchQuery, setSearchQuery] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
+    Manpower: true,
+    'Attendance Correction': true,
+    'Employee Information': true,
+    'Leave Management': true,
+  });
 
   // RBAC User Session State
   const [currentUser, setCurrentUser] = useState<UserSession>(PRESET_USERS.SUPERADMIN);
   const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
 
-  // If on login page, render full screen without the dashboard shell
-  if (pathname === '/login') {
-    return <div className={`min-h-screen ${isDarkMode ? 'dark' : ''}`}>{children}</div>;
-  }
-
-  // Sync theme, user session & custom roles from localStorage
+  // Sync theme, user session & custom roles from localStorage (always before conditional return)
   useEffect(() => {
-    // Theme
     const savedTheme = localStorage.getItem('rg_theme');
-    if (savedTheme === 'dark') {
-      setIsDarkMode(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setIsDarkMode(false);
-      document.documentElement.classList.remove('dark');
-    }
+    const dark = savedTheme === 'dark';
+    document.documentElement.classList.toggle('dark', dark);
 
-    // User Session
+    let nextUser = PRESET_USERS.SUPERADMIN;
     const savedUser = localStorage.getItem('rg_user');
     if (savedUser) {
       try {
-        const parsed = JSON.parse(savedUser);
-        setCurrentUser(parsed);
+        nextUser = JSON.parse(savedUser);
       } catch (e) {
         console.error(e);
       }
     } else {
-      // Default to SUPERADMIN so first-time reviewer has master controls
       localStorage.setItem('rg_user', JSON.stringify(PRESET_USERS.SUPERADMIN));
-      setCurrentUser(PRESET_USERS.SUPERADMIN);
     }
 
-    // Custom Roles
+    let nextRoles: RoleDefinition[] | null = null;
     const savedRoles = localStorage.getItem('rg_custom_roles');
     if (savedRoles) {
       try {
-        setCustomRoles(JSON.parse(savedRoles));
+        nextRoles = JSON.parse(savedRoles);
       } catch (e) {
         console.error(e);
       }
     }
+
+    const frame = requestAnimationFrame(() => {
+      setIsDarkMode(dark);
+      setCurrentUser(nextUser);
+      if (nextRoles) setCustomRoles(nextRoles);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
+
+  const filteredNavigation = ALL_NAVIGATION;
+
+  const searchableMenus = useMemo(() => {
+    const all: NavLeaf[] = [];
+    for (const grp of ALL_NAVIGATION) {
+      if (grp.href) all.push({ name: grp.name, href: grp.href });
+      all.push(...getAllLeaves(grp));
+    }
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase();
+    return all.filter((item) => item.name.toLowerCase().includes(q)).slice(0, 7);
+  }, [searchQuery]);
+
+  const currentPageTitle = useMemo(() => {
+    if (pathname === '/dashboard') return 'Management Dashboard';
+    for (const grp of ALL_NAVIGATION) {
+      for (const leaf of getAllLeaves(grp)) {
+        if (leaf.href === pathname) return leaf.name;
+      }
+    }
+    return 'Regards ERP';
+  }, [pathname]);
+
+  // If on login page, render full screen without the dashboard shell
+  if (pathname === '/login') {
+    return <div className="min-h-screen">{children}</div>;
+  }
 
   const toggleTheme = () => {
     if (isDarkMode) {
@@ -98,316 +249,366 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const allNavigation = [
-    {
-      name: 'Management',
-      icon: LayoutDashboard,
-      href: '/dashboard',
-    },
-    {
-      name: 'Merchandising',
-      icon: Layers,
-      items: [
-        { name: 'Buyer Setup', href: '/merchandising/buyers' },
-        { name: 'Buyer Brand Setup', href: '/merchandising/buyer-brands' },
-        { name: 'Buying Agent Setup', href: '/merchandising/buying-agents' },
-        { name: 'Style Master & BOM', href: '/merchandising/styles' },
-        { name: 'Set Breakdown', href: '/merchandising/set-breakdown' },
-        { name: 'Size Library Master', href: '/merchandising/sizes' },
-        { name: 'Season Master', href: '/merchandising/seasons' },
-        { name: 'Purchase Order Entry', href: '/merchandising/purchase-orders' },
-        { name: 'PO Combine (Job PO)', href: '/merchandising/po-combine' },
-        { name: 'Work Orders (8 Types)', href: '/merchandising/work-orders' },
-        { name: 'Pre-Costing Summary', href: '/merchandising/costing' },
-      ],
-    },
-    {
-      name: 'Garments Production',
-      icon: Scissors,
-      items: [
-        { name: 'Daily Cutting Target', href: '/production/cutting-target' },
-        { name: 'Daily Sewing Target', href: '/production/sewing-target' },
-        { name: 'Daily Finishing Target', href: '/production/finishing-target' },
-        { name: 'Hourly TV Sewing Board', href: '/production/hourly-board' },
-        { name: 'Hourly TV Finishing Board', href: '/production/hourly-finishing-board' },
-        { name: 'Sewing Efficiency Report', href: '/production/sewing-efficiency' },
-        { name: 'Factory Production Pipeline', href: '/production/factory-status' },
-        { name: 'GMT Employee Roster Bridge', href: '/production/gmt-hrm' },
-      ],
-    },
-    {
-      name: 'Planning & TNA',
-      icon: CalendarDays,
-      items: [
-        { name: 'TNA Job List', href: '/planning/tna' },
-        { name: 'Missing Actual Date Engine', href: '/planning/missing-dates' },
-      ],
-    },
-    {
-      name: 'Payroll & HRMS',
-      icon: Users,
-      items: [
-        { name: 'Manpower Lock Budget', href: '/payroll/manpower-budget' },
-        { name: 'Manpower Requisition', href: '/payroll/manpower-requisition' },
-        { name: 'Attendance Details Timecard', href: '/payroll/attendance-details' },
-        { name: 'Manual Attendance & Tour', href: '/payroll/tour-entry' },
-        { name: 'Employee Master Directory', href: '/payroll/employees' },
-        { name: 'Bulk Biometric & Image Vault', href: '/payroll/bulk-upload' },
-        { name: 'Leave Application & Entitlement', href: '/payroll/leave-application' },
-        { name: 'Leave Approval Console', href: '/payroll/leave-approval' },
-        { name: 'HR Reference Masters', href: '/payroll/master-config' },
-        { name: 'HR & Recruitment Reports', href: '/payroll/reports' },
-      ],
-    },
-    {
-      name: 'Master Configuration',
-      icon: Settings,
-      items: [
-        { name: 'Roles & Security RBAC', href: '/settings/roles' },
-        { name: 'Approval Workflow Groups', href: '/settings/approval-groups' },
-        { name: 'Job Serial Format', href: '/settings/job-serial-format' },
-        { name: 'Cutting Limit Set', href: '/settings/cutting-limit' },
-        { name: 'Garment Parts (11 Panels)', href: '/settings/garment-parts' },
-      ],
-    },
-  ];
-
-  // Dynamically filter navigation based on user's active RBAC permissions
-  const filteredNavigation = allNavigation
-    .map((group) => {
-      if (!group.items) {
-        const allowed = isPathAllowedForRole(group.href!, currentUser.role, customRoles);
-        return allowed ? group : null;
-      }
-      const allowedItems = group.items.filter((item) =>
-        isPathAllowedForRole(item.href, currentUser.role, customRoles)
-      );
-      if (allowedItems.length === 0) return null;
-      return {
-        ...group,
-        items: allowedItems,
-      };
-    })
-    .filter(Boolean) as typeof allNavigation;
-
   const isCurrentPathAuthorized = isPathAllowedForRole(pathname, currentUser.role, customRoles);
-
-  const companies = [
-    'Regards Fashion Ltd.',
-    'REGARDS FASHION LTD.',
-    'Regard Garments Ltd.',
-  ];
+  const companies = ['REGARDS FASHION LTD.', 'REGARD GARMENTS LTD.', 'ABLOOM DESIGN LTD.'];
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
-      {/* Top Global Header */}
-      <header className="sticky top-0 z-40 flex h-14 w-full items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center space-x-4">
-          <Link href="/dashboard" className="flex items-center space-x-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white shadow-md">
-              RG
+    <div className={`min-h-screen flex ${isDarkMode ? 'dark bg-black text-zinc-100' : 'bg-white text-[#0f172a]'}`}>
+      {/* Left Sidebar: Full Tree OR Collapsed Mini Icon Rail (matching reference) */}
+      {sidebarOpen ? (
+        <aside className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col justify-between border-r border-[#e2e8f0] bg-white dark:border-zinc-800 dark:bg-black">
+          {/* Top Company Switcher */}
+          <div className="flex flex-col min-h-0 flex-1">
+            <div className="flex h-14 shrink-0 items-center justify-between px-3">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#0b63f6] text-white shadow-2xs">
+                  <Building2 className="h-4 w-4" />
+                </div>
+                <select
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  aria-label="Active Factory"
+                  className="w-full appearance-none truncate bg-transparent text-[11px] font-bold tracking-tight text-[#0f172a] focus:outline-none cursor-pointer dark:text-white"
+                >
+                  {companies.map((c) => (
+                    <option key={c} value={c} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-white">
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400 pointer-events-none" />
+              </div>
             </div>
-            <span className="text-lg font-black tracking-tight text-slate-900 dark:text-white">
-              Regards<span className="text-blue-600">GarmentsERP</span>
-            </span>
-          </Link>
 
-          {/* Company Switcher Dropdown */}
-          <div className="relative">
-            <select
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-              className="flex h-8 items-center rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              {companies.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            {/* Module Tree */}
+            <div className="flex-1 overflow-y-auto px-2.5 pb-3">
+              <div className="px-2 pt-2 pb-1.5 text-[11px] font-medium text-[#94a3b8]">Module</div>
+              <nav className="space-y-0.5">
+                {filteredNavigation.map((group) => {
+                  const Icon = group.icon;
+                  const leaves = getAllLeaves(group);
+                  const containsActive = leaves.some((i) => pathname === i.href);
+                  const isGroupOpen = activeMenu === group.name || (activeMenu === null && containsActive);
+
+                  if (group.href) {
+                    const active = pathname === group.href;
+                    return (
+                      <Link
+                        key={group.name}
+                        href={group.href}
+                        className={`flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] transition-colors ${
+                          active
+                            ? 'bg-[#f1f5f9] font-semibold text-[#0b63f6] dark:bg-slate-800 dark:text-blue-400'
+                            : 'font-medium text-[#1e293b] hover:bg-[#f8fafc] dark:text-slate-200 dark:hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Icon className="h-4 w-4 text-[#475569] dark:text-slate-400" />
+                          <span>{group.name}</span>
+                        </div>
+                      </Link>
+                    );
+                  }
+
+                  return (
+                    <div key={group.name}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveMenu(isGroupOpen ? '__none__' : group.name)}
+                        className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-[13px] transition-colors ${
+                          containsActive
+                            ? 'bg-[#f8fafc] font-semibold text-[#0f172a] dark:bg-slate-800/60 dark:text-white'
+                            : 'font-medium text-[#1e293b] hover:bg-[#f8fafc] dark:text-slate-200 dark:hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Icon className="h-4 w-4 text-[#475569] dark:text-slate-400" />
+                          <span>{group.name}</span>
+                        </div>
+                        {isGroupOpen ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                        )}
+                      </button>
+
+                      {isGroupOpen && group.items && (
+                        <div className="mt-0.5 space-y-0.5 pl-4">
+                          {group.items.map((item) => {
+                            const active = pathname === item.href;
+                            return (
+                              <Link
+                                key={item.href}
+                                href={item.href}
+                                className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] transition-colors ${
+                                  active
+                                    ? 'bg-[#f1f5f9] font-semibold text-[#0b63f6] dark:bg-slate-800 dark:text-blue-400'
+                                    : 'text-[#334155] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-slate-300 dark:hover:bg-slate-800/50'
+                                }`}
+                              >
+                                <Check className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0b63f6]' : 'text-[#475569] dark:text-slate-400'}`} />
+                                <span className="truncate">{item.name}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {isGroupOpen && group.folders && (
+                        <div className="mt-0.5 space-y-0.5 pl-3">
+                          {group.folders.map((folder) => {
+                            const folderOpen = openFolders[folder.name] ?? true;
+                            return (
+                              <div key={folder.name}>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setOpenFolders((prev) => ({ ...prev, [folder.name]: !folderOpen }))
+                                  }
+                                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-[12px] font-medium text-[#334155] hover:bg-[#f8fafc] dark:text-slate-300 dark:hover:bg-slate-800/50"
+                                >
+                                  <span className="flex items-center gap-2 truncate">
+                                    <Folder className="h-3.5 w-3.5 text-[#475569] shrink-0" />
+                                    <span className="truncate">{folder.name}</span>
+                                  </span>
+                                  {folderOpen ? (
+                                    <ChevronDown className="h-3 w-3 text-slate-400" />
+                                  ) : (
+                                    <ChevronRight className="h-3 w-3 text-slate-400" />
+                                  )}
+                                </button>
+                                {folderOpen && (
+                                  <div className="mt-0.5 space-y-0.5 pl-3">
+                                    {folder.items.map((item) => {
+                                      const active = pathname === item.href;
+                                      return (
+                                        <Link
+                                          key={item.href}
+                                          href={item.href}
+                                          className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] transition-colors ${
+                                            active
+                                              ? 'bg-[#f1f5f9] font-semibold text-[#0b63f6] dark:bg-slate-800 dark:text-blue-400'
+                                              : 'text-[#334155] hover:bg-[#f8fafc] dark:text-slate-300 dark:hover:bg-slate-800/50'
+                                          }`}
+                                        >
+                                          <Check className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0b63f6]' : 'text-[#475569] dark:text-slate-400'}`} />
+                                          <span className="truncate">{item.name}</span>
+                                        </Link>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </nav>
+            </div>
           </div>
-        </div>
 
-        {/* Global Search Bar (Ctrl+K) */}
-        <div className="relative hidden w-80 md:block">
-          <Search className="absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search menus, styles, POs (Ctrl+K)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-8 w-full rounded-md border border-slate-200 bg-slate-100 pl-8 pr-10 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:bg-slate-900"
-          />
-          <kbd className="absolute right-2 top-1.5 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] text-slate-400 dark:border-slate-600">
-            ⌘K
-          </kbd>
-        </div>
-
-        {/* Right Tools & User Profile */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
-          {/* Quick Seed Login Button */}
-          <Link
-            href="/login"
-            className="flex items-center space-x-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 shadow-sm transition hover:bg-blue-100 hover:border-blue-300 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
-            title="Switch User Role / Open 1-Click Login"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="hidden sm:inline">Role Switcher</span>
-            <span className="sm:hidden">Role</span>
-          </Link>
-
-          <button
-            onClick={toggleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-            title="Toggle Light/Dark Theme"
-          >
-            {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-
-          <button className="relative flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
-            <Bell className="h-4 w-4" />
-            <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500"></span>
-          </button>
-
-          {/* Active User Badge & Profile */}
-          <div className="flex items-center space-x-2 border-l border-slate-200 pl-3 dark:border-slate-800">
-            <div
-              className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                currentUser.role === 'SUPERADMIN'
-                  ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                  : currentUser.role === 'PLANNER'
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                  : currentUser.role === 'PRODUCTION'
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
-                  : 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-              }`}
-            >
-              {currentUser.username.slice(0, 2)}
-            </div>
-            <div className="hidden text-left text-xs lg:block">
-              <p className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                <span>{currentUser.name}</span>
-                {currentUser.role === 'SUPERADMIN' && (
-                  <span className="rounded bg-red-100 px-1.5 py-0.2 text-[9px] font-black text-red-700 dark:bg-red-900/60 dark:text-red-300">
-                    SUPER
-                  </span>
-                )}
-              </p>
-              <p className="text-[10px] text-slate-400">{currentUser.roleName}</p>
-            </div>
+          {/* Bottom User Switcher Card */}
+          <div className="p-2.5">
             <Link
               href="/login"
-              className="p-1 text-slate-400 hover:text-red-500 transition ml-1"
-              title="Logout / Switch User"
+              title="Switch User / Role"
+              className="flex items-center justify-between rounded-xl border border-[#e2e8f0] bg-white px-2.5 py-2 shadow-2xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-xs font-bold text-[#334155] dark:bg-slate-800 dark:text-slate-200">
+                  {currentUser.name.slice(0, 1)}
+                </div>
+                <div className="min-w-0 text-left">
+                  <p className="truncate text-[11px] font-bold uppercase text-[#0f172a] dark:text-white">
+                    {currentUser.name}
+                  </p>
+                  <p className="truncate text-[10px] font-medium text-[#64748b]">
+                    {currentUser.username}
+                  </p>
+                </div>
+              </div>
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             </Link>
           </div>
-        </div>
-      </header>
+        </aside>
+      ) : (
+        <aside className="sticky top-0 flex h-screen w-14 shrink-0 flex-col items-center justify-between border-r border-[#e2e8f0] bg-white py-3 dark:border-zinc-800 dark:bg-black">
+          <div className="flex flex-col items-center gap-3">
+            {/* Collapsed Company Icon */}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              title={`${company} — Expand Sidebar`}
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0b63f6] text-white shadow-2xs transition hover:bg-[#0952cc]"
+            >
+              <Building2 className="h-4 w-4" />
+            </button>
 
-      <div className="flex">
-        {/* Left Sidebar Navigation */}
-        <aside className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-64 flex-col border-r border-slate-200 bg-white px-3 py-4 overflow-y-auto dark:border-slate-800 dark:bg-slate-900">
-          {/* Active Role Indicator */}
-          <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              <span>Active Privilege</span>
-              <span className="font-mono text-blue-600 dark:text-blue-400">{currentUser.role}</span>
-            </div>
-            <div className="mt-1 flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 truncate max-w-[150px]">
-                {currentUser.roleName}
-              </span>
-              <Link href="/login" className="text-[10px] text-blue-600 hover:underline dark:text-blue-400 font-bold">
-                Switch
-              </Link>
-            </div>
-          </div>
+            {/* Collapsed Module Icons */}
+            <nav className="mt-2 flex flex-col items-center gap-1.5">
+              {filteredNavigation.map((group) => {
+                const Icon = group.icon;
+                const leaves = getAllLeaves(group);
+                const isActive = group.href
+                  ? pathname === group.href
+                  : leaves.some((i) => pathname === i.href);
 
-          <nav className="space-y-1">
-            {filteredNavigation.map((group) => {
-              const Icon = group.icon;
-              const isGroupActive = activeMenu === group.name || (group.items && group.items.some((i) => pathname === i.href));
+                if (group.href) {
+                  return (
+                    <Link
+                      key={group.name}
+                      href={group.href}
+                      title={group.name}
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                        isActive
+                          ? 'bg-[#f1f5f9] text-[#0b63f6] dark:bg-zinc-900 dark:text-blue-400'
+                          : 'text-[#475569] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </Link>
+                  );
+                }
 
-              if (!group.items) {
                 return (
-                  <Link
+                  <button
                     key={group.name}
-                    href={group.href || '#'}
-                    className={`flex items-center space-x-3 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
-                      pathname === group.href
-                        ? 'bg-blue-50 text-blue-600 font-bold dark:bg-blue-950 dark:text-blue-400'
-                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    type="button"
+                    title={group.name}
+                    onClick={() => {
+                      setActiveMenu(group.name);
+                      setSidebarOpen(true);
+                    }}
+                    className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                      isActive
+                        ? 'bg-[#f1f5f9] text-[#0b63f6] dark:bg-zinc-900 dark:text-blue-400'
+                        : 'text-[#475569] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
-                    <span>{group.name}</span>
-                  </Link>
-                );
-              }
-
-              return (
-                <div key={group.name} className="pt-2">
-                  <button
-                    onClick={() => setActiveMenu(activeMenu === group.name ? null : group.name)}
-                    className="flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800/50"
-                  >
-                    <div className="flex items-center space-x-2.5">
-                      <Icon className="h-4 w-4 text-slate-500" />
-                      <span>{group.name}</span>
-                    </div>
-                    <ChevronDown
-                      className={`h-3 w-3 transform transition-transform ${isGroupActive ? 'rotate-180' : ''}`}
-                    />
                   </button>
+                );
+              })}
+            </nav>
+          </div>
 
-                  {isGroupActive && (
-                    <div className="mt-1 space-y-0.5 pl-7">
-                      {group.items.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={`block rounded-md px-2.5 py-1.5 text-xs transition-colors ${
-                            pathname === item.href
-                              ? 'bg-blue-50 font-bold text-blue-600 dark:bg-blue-950 dark:text-blue-400'
-                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
-                          }`}
-                        >
-                          {item.name}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+          {/* Collapsed Bottom User Avatar */}
+          <Link
+            href="/login"
+            title={`${currentUser.name} (${currentUser.username}) — Switch User`}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e2e8f0] bg-[#f1f5f9] text-xs font-bold text-[#334155] hover:border-[#0b63f6] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            {currentUser.name.slice(0, 1)}
+          </Link>
         </aside>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-black">
+        {/* Top Global Header (Clean Click ERP Bar) */}
+        <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between border-b border-[#e2e8f0] bg-white px-4 dark:border-zinc-800 dark:bg-black">
+          {/* Left: Sidebar toggle, Home, Active Page Title */}
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((p) => !p)}
+              title="Toggle Sidebar"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[#475569] hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+            <Link
+              href="/dashboard"
+              title="Dashboard Home"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[#475569] hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Home className="h-4 w-4" />
+            </Link>
+            <span className="ml-1 truncate text-sm font-semibold text-[#0f172a] dark:text-white">
+              {currentPageTitle}
+            </span>
+          </div>
+
+          {/* Right: Menu Search, Regards ERP Brand Link, Bell, Theme Toggle */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="relative hidden md:block w-60">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search menus..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 w-full rounded-md border border-[#e2e8f0] bg-white pl-8 pr-3 text-xs text-[#0f172a] placeholder:text-slate-400 focus:border-[#0b63f6] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+              {searchableMenus.length > 0 && (
+                <div className="absolute left-0 top-9 z-40 w-full rounded-lg border border-[#e2e8f0] bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                  {searchableMenus.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setSearchQuery('')}
+                      className="flex items-center gap-2 px-3 py-1.5 text-xs text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0b63f6] dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Check className="h-3 w-3 text-slate-400" />
+                      <span className="truncate">{item.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Link
+              href="/dashboard"
+              className="text-xs font-bold text-[#0b63f6] hover:underline whitespace-nowrap"
+            >
+              Regards ERP
+            </Link>
+
+            <button
+              type="button"
+              title="Notifications"
+              className="relative flex h-8 w-8 items-center justify-center rounded-md text-[#475569] hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title="Toggle Light/Dark Theme"
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
+        </header>
 
         {/* Main Workspace Body or 403 Forbidden Access Guard */}
-        <main className="flex-1 p-6 overflow-x-hidden bg-slate-50 dark:bg-slate-950">
+        <main className="flex-1 bg-white p-5 sm:p-6 overflow-x-hidden dark:bg-black">
           {!isCurrentPathAuthorized ? (
             <div className="flex min-h-[60vh] flex-col items-center justify-center text-center p-6">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 shadow-inner">
                 <ShieldAlert className="h-9 w-9" />
               </div>
-              <h2 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+              <h2 className="mt-4 text-lg font-bold text-[#0f172a] dark:text-white">
                 Access Restricted (403 Forbidden)
               </h2>
-              <p className="mt-1.5 max-w-md text-xs text-slate-500">
-                Your current role <span className="font-bold text-slate-800 dark:text-slate-200 font-mono">[{currentUser.role}]</span> ({currentUser.roleName}) does not have permission to access the route <code className="bg-slate-200 px-1 py-0.5 rounded text-[11px] dark:bg-slate-800">{pathname}</code>.
+              <p className="mt-1.5 max-w-md text-xs text-[#64748b]">
+                Your current role <span className="font-bold text-[#0f172a] dark:text-slate-200 font-mono">[{currentUser.role}]</span> ({currentUser.roleName}) does not have permission to access the route <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px] dark:bg-slate-800">{pathname}</code>.
               </p>
               <div className="mt-5 flex items-center space-x-3">
                 <Link
                   href="/dashboard"
-                  className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   Return to Dashboard
                 </Link>
                 <Link
                   href="/login"
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-blue-700"
+                  className="rounded-lg bg-[#0b63f6] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#0952cc]"
                 >
                   Switch to Super Admin
                 </Link>
@@ -418,6 +619,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           )}
         </main>
       </div>
+      <ErpChatbot currentUser={currentUser} />
     </div>
   );
 }

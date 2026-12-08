@@ -24,16 +24,16 @@ export default async function CostingPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
-          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-            Pre-Costing Formula Standard: <span className="font-mono text-blue-600">Total Cost = Fabric + Trims + Print + Wash + Emb + Testing + Freight + CM + Commission</span>
+      <div className="rounded-lg border border-[#cbd5e1] dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
+        <div className="p-3.5 border-b border-[#e2e8f0] dark:border-slate-800 bg-[#f8fafc] dark:bg-slate-800/50">
+          <p className="text-xs font-semibold text-[#0f172a] dark:text-slate-200">
+            Pre-Costing Formula Standard: <span className="font-mono text-[#0b63f6]">Total Cost = Fabric + Trims + Print + Wash + Emb + Testing + Freight + CM + Commission</span>
           </p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs whitespace-nowrap">
-            <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 font-semibold text-slate-600 dark:text-slate-300">
+            <thead className="border-b border-[#cbd5e1] dark:border-slate-800 bg-[#d8e6f8] dark:bg-slate-800 font-bold text-[#0f172a] dark:text-slate-200">
               <tr>
                 <th className="py-2.5 px-3">Style No</th>
                 <th className="py-2.5 px-3">Buyer</th>

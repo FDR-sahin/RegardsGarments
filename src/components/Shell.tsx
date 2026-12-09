@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Building2,
   Search,
@@ -15,18 +15,20 @@ import {
   CalendarDays,
   Settings,
   ChevronDown,
-  ChevronRight,
   ChevronsUpDown,
   PanelLeft,
   Home,
   Check,
   Folder,
   ShieldAlert,
+  ShieldCheck,
+  LogOut,
+  Loader2,
   IdCard,
   Users,
   Calculator,
 } from 'lucide-react';
-import { PRESET_USERS, UserSession, RoleDefinition, INITIAL_ROLES, isPathAllowedForRole } from '@/lib/rbac';
+import { UserSession, RoleDefinition, INITIAL_ROLES, isPathAllowedForRole } from '@/lib/rbac';
 import ErpChatbot from '@/components/ErpChatbot';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ErpRouteBar } from '@/components/ErpLoading';
@@ -179,6 +181,7 @@ function getAllLeaves(group: NavGroup): NavLeaf[] {
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [company, setCompany] = useState('REGARDS FASHION LTD.');
   const [searchQuery, setSearchQuery] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -193,13 +196,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     'Leave Management': true,
   });
 
-  // RBAC User Session State
-  const [currentUser, setCurrentUser] = useState<UserSession>(PRESET_USERS.SUPERADMIN);
+  // Verified Server Auth & RBAC State
+  const [authChecked, setAuthChecked] = useState(pathname === '/login');
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [switchingRole, setSwitchingRole] = useState(false);
 
   // Clear route loading bar as soon as pathname changes
   useEffect(() => {
     setIsNavigating(false);
+    setRoleMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -212,54 +219,101 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (href !== pathname) setIsNavigating(true);
   };
 
-  // Sync theme, user session & custom roles from localStorage (always before conditional return)
+  // Sync theme, custom roles & strictly verify signed server session
   useEffect(() => {
     const savedTheme = localStorage.getItem('rg_theme');
     const dark = savedTheme === 'dark';
     document.documentElement.classList.toggle('dark', dark);
+    setIsDarkMode(dark);
 
-    let nextUser = PRESET_USERS.SUPERADMIN;
-    const savedUser = localStorage.getItem('rg_user');
-    if (savedUser) {
-      try {
-        nextUser = JSON.parse(savedUser);
-      } catch (e) {
-        console.error(e);
-      }
-    } else {
-      localStorage.setItem('rg_user', JSON.stringify(PRESET_USERS.SUPERADMIN));
-    }
-
-    let nextRoles: RoleDefinition[] | null = null;
     const savedRoles = localStorage.getItem('rg_custom_roles');
     if (savedRoles) {
       try {
-        nextRoles = JSON.parse(savedRoles);
+        setCustomRoles(JSON.parse(savedRoles));
       } catch (e) {
         console.error(e);
       }
     }
 
-    const frame = requestAnimationFrame(() => {
-      setIsDarkMode(dark);
-      setCurrentUser(nextUser);
-      if (nextRoles) setCustomRoles(nextRoles);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, []);
+    if (pathname === '/login') {
+      setAuthChecked(true);
+      return;
+    }
 
-  const filteredNavigation = ALL_NAVIGATION;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/session', { cache: 'no-store' });
+        if (!res.ok) {
+          localStorage.removeItem('rg_user');
+          if (!cancelled) window.location.replace('/login');
+          return;
+        }
+        const json = await res.json();
+        if (!json?.authenticated || !json?.user) {
+          localStorage.removeItem('rg_user');
+          if (!cancelled) window.location.replace('/login');
+          return;
+        }
+        if (!cancelled) {
+          setCurrentUser(json.user);
+          localStorage.setItem('rg_user', JSON.stringify(json.user));
+          setAuthChecked(true);
+        }
+      } catch {
+        localStorage.removeItem('rg_user');
+        if (!cancelled) window.location.replace('/login');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  const allAvailableRoles = useMemo(() => {
+    const byCode = new Map<string, RoleDefinition>();
+    for (const r of INITIAL_ROLES) byCode.set(r.code, r);
+    for (const r of customRoles) byCode.set(r.code, r);
+    return Array.from(byCode.values());
+  }, [customRoles]);
+
+  const filteredNavigation = useMemo(() => {
+    const activeRole = currentUser?.role;
+    if (!activeRole || activeRole === 'SUPERADMIN') return ALL_NAVIGATION;
+    return ALL_NAVIGATION.map((group) => {
+      if (group.href) {
+        return isPathAllowedForRole(group.href, activeRole, customRoles) ? group : null;
+      }
+      if (group.items) {
+        const allowedItems = group.items.filter((i) =>
+          isPathAllowedForRole(i.href, activeRole, customRoles)
+        );
+        return allowedItems.length > 0 ? { ...group, items: allowedItems } : null;
+      }
+      if (group.folders) {
+        const allowedFolders = group.folders
+          .map((f) => ({
+            ...f,
+            items: f.items.filter((i) => isPathAllowedForRole(i.href, activeRole, customRoles)),
+          }))
+          .filter((f) => f.items.length > 0);
+        return allowedFolders.length > 0 ? { ...group, folders: allowedFolders } : null;
+      }
+      return null;
+    }).filter(Boolean) as NavGroup[];
+  }, [currentUser?.role, customRoles]);
 
   const searchableMenus = useMemo(() => {
     const all: NavLeaf[] = [];
-    for (const grp of ALL_NAVIGATION) {
+    for (const grp of filteredNavigation) {
       if (grp.href) all.push({ name: grp.name, href: grp.href });
       all.push(...getAllLeaves(grp));
     }
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase();
     return all.filter((item) => item.name.toLowerCase().includes(q)).slice(0, 7);
-  }, [searchQuery]);
+  }, [searchQuery, filteredNavigation]);
 
   const currentPageTitle = useMemo(() => {
     if (pathname === '/dashboard') return 'Management Dashboard';
@@ -279,6 +333,49 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </MotionConfig>
     );
   }
+
+  // Block rendering ERP shell until server authentication cookie is verified
+  if (!authChecked || !currentUser) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-black">
+        <div className="flex flex-col items-center gap-3 text-slate-500">
+          <Loader2 className="h-7 w-7 animate-spin text-[#0b63f6]" />
+          <span className="text-xs font-semibold tracking-wide">Verifying secure session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  const isSuperAdminAccount = (currentUser.baseRole || currentUser.role) === 'SUPERADMIN';
+
+  const handleSwitchRole = async (roleDef: RoleDefinition) => {
+    if (!isSuperAdminAccount || switchingRole) return;
+    setSwitchingRole(true);
+    try {
+      const res = await fetch('/api/auth/switch-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roleCode: roleDef.code, roleName: roleDef.name }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.user) {
+        setCurrentUser(json.user);
+        localStorage.setItem('rg_user', JSON.stringify(json.user));
+        setRoleMenuOpen(false);
+        router.refresh();
+      }
+    } finally {
+      setSwitchingRole(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {}
+    localStorage.removeItem('rg_user');
+    window.location.replace('/login');
+  };
 
   const toggleTheme = () => {
     if (isDarkMode) {
@@ -508,15 +605,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Bottom User Switcher Card */}
-          <div className="p-2.5">
-            <Link
-              href="/login"
-              title="Switch User / Role"
-              className="flex items-center justify-between rounded-xl border border-[#e2e8f0] bg-white px-2.5 py-2 shadow-2xs transition hover:border-[#cbd5e1] hover:bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
-            >
+          {/* Bottom User Profile & Sign Out / Super Admin Role Card */}
+          <div className="p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between rounded-xl border border-[#e2e8f0] bg-white px-2.5 py-2 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-xs font-bold text-[#334155] dark:bg-slate-800 dark:text-slate-200">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0b63f6]/10 text-xs font-bold text-[#0b63f6] dark:bg-blue-950 dark:text-blue-300">
                   {currentUser.name.slice(0, 1)}
                 </div>
                 <div className="min-w-0 text-left">
@@ -524,12 +617,20 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     {currentUser.name}
                   </p>
                   <p className="truncate text-[10px] font-medium text-[#64748b]">
-                    {currentUser.username}
+                    {currentUser.role}
+                    {isSuperAdminAccount && currentUser.role !== 'SUPERADMIN' ? ' (Super View)' : ''}
                   </p>
                 </div>
               </div>
-              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-            </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign Out"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </aside>
       ) : (
@@ -593,14 +694,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          {/* Collapsed Bottom User Avatar */}
-          <Link
-            href="/login"
-            title={`${currentUser.name} (${currentUser.username}) — Switch User`}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e2e8f0] bg-[#f1f5f9] text-xs font-bold text-[#334155] hover:border-[#0b63f6] dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+          {/* Collapsed Bottom Sign Out Avatar */}
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={`${currentUser.name} (${currentUser.role}) — Sign Out`}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e2e8f0] bg-[#f1f5f9] text-xs font-bold text-[#334155] hover:border-rose-400 hover:text-rose-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
           >
             {currentUser.name.slice(0, 1)}
-          </Link>
+          </button>
         </aside>
       )}
 
@@ -670,10 +772,96 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               </AnimatePresence>
             </div>
 
+            {/* Super Admin Multi-Role Switcher (visible ONLY to verified Super Admin account) */}
+            {isSuperAdminAccount && (
+              <div className="relative">
+                <MotionButton
+                  type="button"
+                  disabled={switchingRole}
+                  onClick={() => setRoleMenuOpen((p) => !p)}
+                  title="Super Admin: Switch Active Role View"
+                  className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                    currentUser.role === 'SUPERADMIN'
+                      ? 'border-blue-200 bg-blue-50 text-[#0b63f6] hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300'
+                      : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                  }`}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Role:</span>
+                  <span>{currentUser.role}</span>
+                  <ChevronDown className="h-3 w-3 shrink-0" />
+                </MotionButton>
+
+                <AnimatePresence>
+                  {roleMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 top-10 z-50 w-72 overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <div className="border-b border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/60">
+                        <p className="text-[11px] font-bold text-[#0f172a] dark:text-white">
+                          Super Admin Role Switcher
+                        </p>
+                        <p className="text-[10px] text-[#64748b]">
+                          Jekono role-e switch kore dekhte o kaj korte parben
+                        </p>
+                      </div>
+                      <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+                        {allAvailableRoles.map((r) => {
+                          const isSelected = currentUser.role === r.code;
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              disabled={switchingRole}
+                              onClick={() => handleSwitchRole(r)}
+                              className={`flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition ${
+                                isSelected
+                                  ? 'bg-blue-50 text-[#0b63f6] dark:bg-blue-950/60 dark:text-blue-300'
+                                  : 'hover:bg-slate-50 text-[#334155] dark:text-slate-200 dark:hover:bg-slate-800'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[11px] font-bold">{r.name}</span>
+                                  <span className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[9px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    {r.code}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 line-clamp-1 text-[10px] text-[#64748b]">
+                                  {r.description}
+                                </p>
+                              </div>
+                              {isSelected && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0b63f6]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="border-t border-slate-100 p-1.5 dark:border-slate-800">
+                        <Link
+                          href="/settings/roles"
+                          onClick={() => {
+                            setRoleMenuOpen(false);
+                            handleNavClick('/settings/roles');
+                          }}
+                          className="flex w-full items-center justify-center rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#0b63f6] hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                        >
+                          Manage Roles &amp; Permissions
+                        </Link>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
             <Link
               href="/dashboard"
               onClick={() => handleNavClick('/dashboard')}
-              className="text-xs font-bold text-[#0b63f6] hover:underline whitespace-nowrap"
+              className="hidden sm:inline text-xs font-bold text-[#0b63f6] hover:underline whitespace-nowrap"
             >
               Regards ERP
             </Link>
@@ -730,13 +918,23 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 >
                   Return to Dashboard
                 </Link>
-                <Link
-                  href="/login"
-                  onClick={() => handleNavClick('/login')}
-                  className="rounded-lg bg-[#0b63f6] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#0952cc]"
-                >
-                  Switch to Super Admin
-                </Link>
+                {isSuperAdminAccount ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchRole(INITIAL_ROLES[0])}
+                    className="rounded-lg bg-[#0b63f6] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#0952cc]"
+                  >
+                    Return to Super Admin Role
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="rounded-lg bg-[#0b63f6] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#0952cc]"
+                  >
+                    Sign Out
+                  </button>
+                )}
               </div>
             </motion.div>
           ) : (

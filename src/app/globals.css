@@ -73,3 +73,36 @@ button:not(:disabled):active {
   transform: scale(0.97);
 }
 
+/* Global print fallback: hide chrome, ensure white sheet and exact colors */
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  aside,
+  header,
+  .fixed {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+  th,
+  td {
+    border: 1px solid #000000 !important;
+  }
+}
+

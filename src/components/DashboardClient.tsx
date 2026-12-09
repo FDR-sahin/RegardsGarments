@@ -5,10 +5,17 @@ import Link from 'next/link';
 import {
   Calendar,
   Search,
+  Printer,
+  FileSpreadsheet,
   ArrowUpRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, MotionCard, MotionTableRow, ERP_EASE } from '@/components/MotionPrimitives';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 interface PoSummary {
   id: string;
@@ -136,6 +143,55 @@ export default function DashboardClient({
     return Math.ceil(maxVal / 10000) * 10000;
   }, [monthlyData]);
 
+  const buildDashboardReport = (): GarmentsReportConfig => ({
+    companyName: selectedFactory.toUpperCase(),
+    headerTag: `${activeCategory} EXEC SUMMARY`,
+    periodLabel: `Window: ${fromMonth} - ${toMonth}`,
+    subPeriodLabel: `Buyers: ${buyersCount} | Styles: ${stylesCount}`,
+    bannerTitle: `MANAGEMENT CAPACITY, ORDER & EXPORT SUMMARY (${activeCategory})`,
+    alerts: [
+      { label: 'Sewing Balance Pcs', value: totals.totalSewBal.toLocaleString(), tone: totals.totalSewBal < 0 ? 'red' : 'green' },
+      { label: 'Export Balance Pcs', value: totals.totalExportBal.toLocaleString(), tone: 'yellow' },
+    ],
+    kpis: [
+      { label: 'CONFIRMED ORDER QTY:', value: totals.totalOrder.toLocaleString(), tone: 'cyan' },
+      { label: 'Confirmed FOB Value ($)', value: `$${totals.totalVal.toLocaleString()}`, tone: 'green' },
+      { label: 'Confirmed CM ($)', value: `$${totals.totalCm.toLocaleString()} (${totals.cmRatio}%)`, tone: 'yellow' },
+      { label: 'Confirmed POs', value: poCount, tone: 'magenta' },
+    ],
+    columns: [
+      { header: 'PARTICULARS', align: 'left' },
+      ...monthlyData.map((m) => ({ header: m.label, align: 'right' as const })),
+      { header: 'GRAND TOTAL', align: 'right' },
+    ],
+    rows: [
+      {
+        rowTone: 'cyan',
+        cells: ['Confirm Order (Pcs)', ...monthlyData.map((m) => m.confirmedQty.toLocaleString()), totals.totalOrder.toLocaleString()],
+      },
+      {
+        cells: ['Sewing Qty (Pcs)', ...monthlyData.map((m) => m.sewingQty.toLocaleString()), totals.totalSew.toLocaleString()],
+      },
+      {
+        rowTone: 'yellow',
+        cells: ['Sewing Bal (Pcs)', ...monthlyData.map((m) => m.sewingBal.toLocaleString()), totals.totalSewBal.toLocaleString()],
+      },
+      {
+        cells: ['Export Bal (Pcs)', ...monthlyData.map((m) => m.exportBal.toLocaleString()), totals.totalExportBal.toLocaleString()],
+      },
+      {
+        cells: ['Avg FOB ($)', ...monthlyData.map((m) => m.avgFob.toFixed(2)), totals.avgFob.toFixed(2)],
+      },
+      {
+        cells: ['Avg CM ($)', ...monthlyData.map((m) => m.avgCm.toFixed(2)), totals.avgCm.toFixed(2)],
+      },
+      {
+        rowTone: 'green',
+        cells: ['Confirmed Order Value ($)', ...monthlyData.map((m) => `$${m.confirmedVal.toLocaleString()}`), `$${totals.totalVal.toLocaleString()}`],
+      },
+    ],
+  });
+
   return (
     <div className="space-y-4">
       {/* Management Capacity, Order & Export Report (Images 4 & 5) */}
@@ -145,7 +201,56 @@ export default function DashboardClient({
           <div className="flex items-center gap-1.5">
             {(['KNIT', 'WOVEN', 'SWEATER'] as const).map((tab) => {
               const active = activeCategory === tab;
-              return (
+              const buildDashboardReport = (): GarmentsReportConfig => ({
+    companyName: selectedFactory.toUpperCase(),
+    headerTag: `${activeCategory} EXEC SUMMARY`,
+    periodLabel: `Window: ${fromMonth} - ${toMonth}`,
+    subPeriodLabel: `Buyers: ${buyersCount} | Styles: ${stylesCount}`,
+    bannerTitle: `MANAGEMENT CAPACITY, ORDER & EXPORT SUMMARY (${activeCategory})`,
+    alerts: [
+      { label: 'Sewing Balance Pcs', value: totals.totalSewBal.toLocaleString(), tone: totals.totalSewBal < 0 ? 'red' : 'green' },
+      { label: 'Export Balance Pcs', value: totals.totalExportBal.toLocaleString(), tone: 'yellow' },
+    ],
+    kpis: [
+      { label: 'CONFIRMED ORDER QTY:', value: totals.totalOrder.toLocaleString(), tone: 'cyan' },
+      { label: 'Confirmed FOB Value ($)', value: `$${totals.totalVal.toLocaleString()}`, tone: 'green' },
+      { label: 'Confirmed CM ($)', value: `$${totals.totalCm.toLocaleString()} (${totals.cmRatio}%)`, tone: 'yellow' },
+      { label: 'Confirmed POs', value: poCount, tone: 'magenta' },
+    ],
+    columns: [
+      { header: 'PARTICULARS', align: 'left' },
+      ...monthlyData.map((m) => ({ header: m.label, align: 'right' as const })),
+      { header: 'GRAND TOTAL', align: 'right' },
+    ],
+    rows: [
+      {
+        rowTone: 'cyan',
+        cells: ['Confirm Order (Pcs)', ...monthlyData.map((m) => m.confirmedQty.toLocaleString()), totals.totalOrder.toLocaleString()],
+      },
+      {
+        cells: ['Sewing Qty (Pcs)', ...monthlyData.map((m) => m.sewingQty.toLocaleString()), totals.totalSew.toLocaleString()],
+      },
+      {
+        rowTone: 'yellow',
+        cells: ['Sewing Bal (Pcs)', ...monthlyData.map((m) => m.sewingBal.toLocaleString()), totals.totalSewBal.toLocaleString()],
+      },
+      {
+        cells: ['Export Bal (Pcs)', ...monthlyData.map((m) => m.exportBal.toLocaleString()), totals.totalExportBal.toLocaleString()],
+      },
+      {
+        cells: ['Avg FOB ($)', ...monthlyData.map((m) => m.avgFob.toFixed(2)), totals.avgFob.toFixed(2)],
+      },
+      {
+        cells: ['Avg CM ($)', ...monthlyData.map((m) => m.avgCm.toFixed(2)), totals.avgCm.toFixed(2)],
+      },
+      {
+        rowTone: 'green',
+        cells: ['Confirmed Order Value ($)', ...monthlyData.map((m) => `$${m.confirmedVal.toLocaleString()}`), `$${totals.totalVal.toLocaleString()}`],
+      },
+    ],
+  });
+
+  return (
                 <MotionButton
                   key={tab}
                   type="button"
@@ -234,6 +339,24 @@ export default function DashboardClient({
             <Search className="h-3.5 w-3.5 text-slate-500" />
             <span>Search Dashboard</span>
           </Link>
+
+          <MotionButton
+            type="button"
+            onClick={() => downloadGarmentsExcel(buildDashboardReport(), `Executive-Summary-${activeCategory}`)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#00a854] px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#008f47]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Excel</span>
+          </MotionButton>
+
+          <MotionButton
+            type="button"
+            onClick={() => printGarmentsReport(buildDashboardReport())}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-slate-800 px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-slate-900"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print</span>
+          </MotionButton>
         </div>
 
         {/* Grouped Bar Chart Card */}
@@ -274,7 +397,56 @@ export default function DashboardClient({
               const capH = Math.round((m.capacityQty / maxChartVal) * 100);
               const ordH = Math.round((m.totalOrder / maxChartVal) * 100);
               const expH = Math.round((m.exportQty / maxChartVal) * 100);
-              return (
+              const buildDashboardReport = (): GarmentsReportConfig => ({
+    companyName: selectedFactory.toUpperCase(),
+    headerTag: `${activeCategory} EXEC SUMMARY`,
+    periodLabel: `Window: ${fromMonth} - ${toMonth}`,
+    subPeriodLabel: `Buyers: ${buyersCount} | Styles: ${stylesCount}`,
+    bannerTitle: `MANAGEMENT CAPACITY, ORDER & EXPORT SUMMARY (${activeCategory})`,
+    alerts: [
+      { label: 'Sewing Balance Pcs', value: totals.totalSewBal.toLocaleString(), tone: totals.totalSewBal < 0 ? 'red' : 'green' },
+      { label: 'Export Balance Pcs', value: totals.totalExportBal.toLocaleString(), tone: 'yellow' },
+    ],
+    kpis: [
+      { label: 'CONFIRMED ORDER QTY:', value: totals.totalOrder.toLocaleString(), tone: 'cyan' },
+      { label: 'Confirmed FOB Value ($)', value: `$${totals.totalVal.toLocaleString()}`, tone: 'green' },
+      { label: 'Confirmed CM ($)', value: `$${totals.totalCm.toLocaleString()} (${totals.cmRatio}%)`, tone: 'yellow' },
+      { label: 'Confirmed POs', value: poCount, tone: 'magenta' },
+    ],
+    columns: [
+      { header: 'PARTICULARS', align: 'left' },
+      ...monthlyData.map((m) => ({ header: m.label, align: 'right' as const })),
+      { header: 'GRAND TOTAL', align: 'right' },
+    ],
+    rows: [
+      {
+        rowTone: 'cyan',
+        cells: ['Confirm Order (Pcs)', ...monthlyData.map((m) => m.confirmedQty.toLocaleString()), totals.totalOrder.toLocaleString()],
+      },
+      {
+        cells: ['Sewing Qty (Pcs)', ...monthlyData.map((m) => m.sewingQty.toLocaleString()), totals.totalSew.toLocaleString()],
+      },
+      {
+        rowTone: 'yellow',
+        cells: ['Sewing Bal (Pcs)', ...monthlyData.map((m) => m.sewingBal.toLocaleString()), totals.totalSewBal.toLocaleString()],
+      },
+      {
+        cells: ['Export Bal (Pcs)', ...monthlyData.map((m) => m.exportBal.toLocaleString()), totals.totalExportBal.toLocaleString()],
+      },
+      {
+        cells: ['Avg FOB ($)', ...monthlyData.map((m) => m.avgFob.toFixed(2)), totals.avgFob.toFixed(2)],
+      },
+      {
+        cells: ['Avg CM ($)', ...monthlyData.map((m) => m.avgCm.toFixed(2)), totals.avgCm.toFixed(2)],
+      },
+      {
+        rowTone: 'green',
+        cells: ['Confirmed Order Value ($)', ...monthlyData.map((m) => `$${m.confirmedVal.toLocaleString()}`), `$${totals.totalVal.toLocaleString()}`],
+      },
+    ],
+  });
+
+  return (
                 <div
                   key={m.label}
                   onMouseEnter={() => setHoveredIdx(idx)}

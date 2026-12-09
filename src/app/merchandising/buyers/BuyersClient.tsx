@@ -1,11 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, X, Building2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, X, Building2, Printer, FileSpreadsheet } from 'lucide-react';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 export default function BuyersClient({ initialBuyers }: { initialBuyers: any[] }) {
   const [buyers, setBuyers] = useState(initialBuyers);
+  useEffect(() => {
+    setBuyers(initialBuyers);
+  }, [initialBuyers]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -62,6 +70,46 @@ export default function BuyersClient({ initialBuyers }: { initialBuyers: any[] }
     }
   };
 
+  const buildBuyersReport = (): GarmentsReportConfig => ({
+    headerTag: 'BUYER MASTER',
+    periodLabel: `Total Buyers: ${buyers.length}`,
+    subPeriodLabel: `Active POs: ${buyers.reduce((s, b) => s + (b._count?.purchaseOrders || 0), 0)}`,
+    bannerTitle: 'REGISTERED FOREIGN BUYER MASTER SUMMARY',
+    alerts: [{ label: 'Missing Email Count', value: buyers.filter((b) => !b.email).length, tone: buyers.some((b) => !b.email) ? 'yellow' : 'green' }],
+    kpis: [
+      { label: 'TOTAL REGISTERED BUYERS:', value: buyers.length, tone: 'cyan' },
+      { label: 'Active Styles', value: buyers.reduce((s, b) => s + (b._count?.styles || 0), 0), tone: 'green' },
+      { label: 'Active POs', value: buyers.reduce((s, b) => s + (b._count?.purchaseOrders || 0), 0), tone: 'magenta' },
+    ],
+    columns: [
+      { header: 'SL', align: 'center' },
+      { header: 'BUYER CODE', align: 'center' },
+      { header: 'BUYER NAME', align: 'left' },
+      { header: 'COUNTRY', align: 'center' },
+      { header: 'CONTACT PERSON', align: 'left' },
+      { header: 'EMAIL', align: 'left' },
+      { header: 'INCOTERMS', align: 'center' },
+      { header: 'STYLES', align: 'center' },
+      { header: 'ACTIVE POS', align: 'center' },
+      { header: 'STATUS', align: 'center' },
+    ],
+    rows: buyers.map((b, idx) => ({
+      cellTones: { 8: (b._count?.purchaseOrders || 0) > 0 ? 'cyan' : 'normal', 9: 'green' },
+      cells: [
+        idx + 1,
+        b.code,
+        b.name,
+        b.country || '-',
+        b.contactPerson || '-',
+        b.email || '-',
+        b.incoterms || 'FOB',
+        b._count?.styles || 0,
+        b._count?.purchaseOrders || 0,
+        'ACTIVE',
+      ],
+    })),
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">
@@ -71,13 +119,31 @@ export default function BuyersClient({ initialBuyers }: { initialBuyers: any[] }
             Registered foreign buyer accounts, country codes, payment terms, and contact profiles.
           </p>
         </div>
-        <MotionButton
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center space-x-2 rounded-md bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#0952cc] transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add New Buyer</span>
-        </MotionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <MotionButton
+            type="button"
+            onClick={() => downloadGarmentsExcel(buildBuyersReport(), 'Buyer-Master-Summary')}
+            className="inline-flex items-center space-x-1.5 rounded-md bg-[#00a854] px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#008f47]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Excel</span>
+          </MotionButton>
+          <MotionButton
+            type="button"
+            onClick={() => printGarmentsReport(buildBuyersReport())}
+            className="inline-flex items-center space-x-1.5 rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-slate-900"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print</span>
+          </MotionButton>
+          <MotionButton
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center space-x-2 rounded-md bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#0952cc] transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add New Buyer</span>
+          </MotionButton>
+        </div>
       </div>
 
       <MotionCard className="rounded-lg border border-[#cbd5e1] bg-white shadow-2xs overflow-hidden">

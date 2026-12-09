@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { AppRole } from '@/lib/rbac';
+import { AppRole, isPathAllowedForRole } from '@/lib/rbac';
 import { normalizeQueryText } from '@/lib/erp-nlu';
 import type { ErpChatContext, ErpChatMetric, ErpChatResponse, ErpChatRow } from '@/lib/erp-assistant';
 
@@ -315,10 +315,30 @@ async function buildDummyBuyerPlan(): Promise<PendingAgentAction> {
 }
 
 function isWriteCommandVerb(norm: string): boolean {
-  return /\b(approve|reject|create|add|entry|post|disburse|pay|generate|compute|receive|realize|send|pathao|pathan|reply|riply|banaw|banao|bano|dao|koro|kore|korun|chalaw|run|scan)\b/i.test(
+  return /\b(approve|reject|create|add|entry|entri|post|disburse|pay|generate|compute|receive|realize|send|pathao|pathan|pathabo|reply|riply|banaw|banao|bano|banabo|dao|dibo|koro|kore|korun|korbo|korte|chalaw|run|scan|open|navigate|jao|kholo)\b/i.test(
     norm
   );
 }
+
+const NAVIGATION_ROUTES: Array<{ keywords: RegExp; href: string; label: string }> = [
+  { keywords: /\b(dashboard|home|main)\b/i, href: '/dashboard', label: 'Management Dashboard' },
+  { keywords: /\b(buyer|buyers)\b/i, href: '/merchandising/buyers', label: 'Buyer Setup' },
+  { keywords: /\b(po|purchase\s*order|order)\b/i, href: '/merchandising/purchase-orders', label: 'Purchase Order Entry' },
+  { keywords: /\b(style|bom)\b/i, href: '/merchandising/styles', label: 'Style Master & BOM' },
+  { keywords: /\b(costing|smv)\b/i, href: '/merchandising/costing', label: 'Pre-Costing Summary' },
+  { keywords: /\b(work\s*order|supplier)\b/i, href: '/merchandising/work-orders', label: 'Work Orders' },
+  { keywords: /\b(voucher|ledger|expense)\b/i, href: '/accounting/vouchers', label: 'Voucher & Expense Ledger' },
+  { keywords: /\b(export\s*lc|lc|receivable|payable)\b/i, href: '/accounting/receivables-payables', label: 'Export L/C & Receivables' },
+  { keywords: /\b(accounting|account|finance)\b/i, href: '/accounting/overview', label: 'Accounting Control Center' },
+  { keywords: /\b(salary\s*sheet|payroll|salary)\b/i, href: '/payroll/salary-sheet', label: 'Monthly Salary Sheet' },
+  { keywords: /\b(leave\s*approval|approve\s*leave)\b/i, href: '/payroll/leave-approval', label: 'Leave Approval Console' },
+  { keywords: /\b(leave)\b/i, href: '/payroll/leave-application', label: 'Leave Application' },
+  { keywords: /\b(attendance)\b/i, href: '/payroll/attendance-details', label: 'Attendance Details' },
+  { keywords: /\b(employee|staff)\b/i, href: '/payroll/employees', label: 'Employee Information' },
+  { keywords: /\b(manpower|requisition)\b/i, href: '/payroll/manpower-requisition', label: 'Manpower Requisition' },
+  { keywords: /\b(automation|audit)\b/i, href: '/settings/automations', label: 'AI Automation & Audit' },
+  { keywords: /\b(role|rbac|security|permission)\b/i, href: '/settings/roles', label: 'Roles & Security RBAC' },
+];
 
 export async function planAgentAction(
   rawQuery: string,
@@ -571,6 +591,37 @@ export async function planAgentAction(
     };
   }
 
+  // 0b. Page Navigation Command ("Buyers page e jao", "Accounting kholo", "Salary sheet open koro")
+  if (
+    /\b(page|navigate|open|kholo|jao)\b/i.test(text) &&
+    !/\b(add|create|entry|notun|new|post|approve|reject|dummy|sample|message|reply)\b/i.test(text)
+  ) {
+    const matchedNav = NAVIGATION_ROUTES.find((r) => r.keywords.test(text));
+    if (matchedNav) {
+      if (!isPathAllowedForRole(matchedNav.href, actorRole as AppRole)) {
+        return {
+          handled: true,
+          response: {
+            answer: `Apnar current role **${actorRole}**-er **${matchedNav.label}** page-e jawar permission nei.`,
+            sources: ['RBAC'],
+            outOfScope: true,
+            timestamp,
+          },
+        };
+      }
+      return {
+        handled: true,
+        response: {
+          answer: `Ji! Apnake **${matchedNav.label}** page-e niye jacchi...`,
+          sources: ['AiNavigator'],
+          navigateTo: matchedNav.href,
+          links: [{ label: matchedNav.label, href: matchedNav.href }],
+          timestamp,
+        },
+      };
+    }
+  }
+
   if (!isWriteCommandVerb(text)) {
     return { handled: false };
   }
@@ -578,7 +629,11 @@ export async function planAgentAction(
   let planned: PendingAgentAction | null = null;
 
   // 1. Approve / Reject Leave Command
-  if (/\b(leave)\b/i.test(text) && /\b(approve|reject|approval)\b/i.test(text) && !/\bke approval\b/i.test(text)) {
+  if (
+    (/\b(leave)\b/i.test(text) || pathLower.includes('/leave-approval')) &&
+    /\b(approve|reject|approval)\b/i.test(text) &&
+    !/\bke approval\b/i.test(text)
+  ) {
     const isReject = /\b(reject|cancel|batil)\b/i.test(text);
     const pendingLeaves = await prisma.leaveApplication.findMany({
       where: { status: 'Pending' },
@@ -791,7 +846,7 @@ export async function planAgentAction(
   // 6. Create Buyer (also catches voice commands while user is on /merchandising/buyers)
   else if (
     (/\b(buyer)\b/i.test(text) || (pathLower.includes('/buyers') && !/\b(po|order|style|leave|salary|voucher|manpower)\b/i.test(text))) &&
-    /\b(create|add|entry|new|notun|koro|kore|korun|dao)\b/i.test(text) &&
+    /\b(create|add|entry|entri|new|notun|koro|kore|korun|korbo|korte|dao)\b/i.test(text) &&
     !/\bgmail|email|list|koyta\b/i.test(text)
   ) {
     if (isDummyRequest) {
@@ -799,12 +854,24 @@ export async function planAgentAction(
     } else {
       const emailMatch = rawQuery.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
       const codeMatch = rawQuery.match(/code\s*[:=]?\s*([A-Za-z0-9_-]+)/i);
-      const nameMatch = rawQuery.match(/(?:buyer|add|name|notun)\s+(?:buyer\s+)?(?:add\s+koro\s+)?[:=]?\s*([A-Za-z0-9\s.&'-]{2,40}?)(?:,|\bcode\b|\bemail\b|\bcountry\b|$)/i);
-      const buyerName = (nameMatch?.[1] || '')
-        .replace(/\b(add|create|koro|kore|korun|dao|din|notun|new|apni|ekta|akta|niye|data|buyer)\b/gi, '')
+      // Extract clean buyer name regardless of whether it came BEFORE or AFTER "buyer add koro"
+      const stripped = rawQuery
+        .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '')
+        .replace(/\bcode\s*[:=]?\s*[A-Za-z0-9_-]+/gi, '')
+        .replace(
+          /বায়ারদের|বায়ারের|বায়ার|বাইয়ার|আয়ার|অ্যাড|এড|এন্ট্রি|তৈরি|বানাও|বানান|নতুন|একটা|একটি|আপনি|আমি|আমার|ভাই|দিয়ে|নিয়ে|করে|করো|করেন|করুন|করবো|করতে|দিন|দাও/g,
+          ' '
+        )
+        .replace(
+          /\b(add|create|entry|koro|kore|korun|korbo|korte|dao|dibo|din|notun|new|apni|ami|amake|amar|tumi|ekta|akta|niye|diye|kore|data|buyer|hisebe|name|naam|please|vai|ke|te|ta|er)\b/gi,
+          ' '
+        )
+        .replace(/[,:]/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim();
+      const buyerName = stripped.slice(0, 48).trim();
       if (buyerName.length >= 2) {
-        const code = (codeMatch?.[1] || buyerName.split(' ')[0]).toUpperCase();
+        const code = (codeMatch?.[1] || buyerName.split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '') || 'NEWBUYER').toUpperCase();
         planned = {
           id: `act-${Date.now()}`,
           actionType: 'CREATE_BUYER',

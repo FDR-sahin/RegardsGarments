@@ -76,6 +76,7 @@ export interface ErpChatResponse {
   links?: ErpChatLink[];
   suggestions?: string[];
   pendingAction?: PendingAgentAction;
+  navigateTo?: string;
   context?: ErpChatContext;
   outOfScope?: boolean;
   timestamp: string;
@@ -1417,6 +1418,11 @@ async function optionalLlmFallback(
     productionLinesCount: db.lines.length,
     finishingTargetsCount: db.finishingTargets.length,
     sewingTargetsCount: db.sewingTargets.length,
+    accountHeads: db.accountHeads.map((a) => ({ code: a.code, name: a.name, type: a.accountType, opening: a.openingBalance })),
+    vouchers: db.vouchers.slice(0, 20).map((v) => ({ no: v.voucherNo, type: v.voucherType, account: v.account.name, party: v.partyName, amount: v.amount, narration: v.narration })),
+    exportLcs: db.exportLcs.map((l) => ({ lcNo: l.lcNo, buyer: l.buyerName, lcValue: l.lcValue, realized: l.realizedAmount, status: l.status })),
+    payrollRuns: db.payrollRuns.slice(0, 20).map((r) => ({ month: r.monthKey, emp: r.empName, net: r.netPayable, status: r.status })),
+    manpowerRequisitions: db.manpowerReqs.map((r) => ({ no: r.requisitionNo, dept: r.department, reqCount: r.requiredCount, status: r.status })),
   };
 
   const systemPrompt =

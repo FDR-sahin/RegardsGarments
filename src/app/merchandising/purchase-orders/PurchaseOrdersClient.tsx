@@ -1,8 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, X, Package } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, X, Package, Printer, FileSpreadsheet } from 'lucide-react';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 export default function PurchaseOrdersClient({
   initialPos,
@@ -14,6 +19,9 @@ export default function PurchaseOrdersClient({
   styles: any[];
 }) {
   const [purchaseOrders, setPurchaseOrders] = useState(initialPos);
+  useEffect(() => {
+    setPurchaseOrders(initialPos);
+  }, [initialPos]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [poNo, setPoNo] = useState('');
   const [jobNo, setJobNo] = useState('26-AU-0003');
@@ -78,6 +86,52 @@ export default function PurchaseOrdersClient({
     }
   };
 
+  const buildPoSummaryReport = (): GarmentsReportConfig => {
+    const totalQty = purchaseOrders.reduce((s, p) => s + p.orderQty, 0);
+    const totalFob = purchaseOrders.reduce((s, p) => s + p.orderQty * p.unitPrice, 0);
+    const confirmedCount = purchaseOrders.filter((p) => p.status === 'Confirmed').length;
+    return {
+      headerTag: 'ORDER BOOKING',
+      periodLabel: `Total POs: ${purchaseOrders.length}`,
+      subPeriodLabel: `Confirmed: ${confirmedCount}`,
+      bannerTitle: 'PURCHASE ORDER & SHIPMENT SUMMARY',
+      alerts: [{ label: 'Pending / Draft POs', value: purchaseOrders.length - confirmedCount, tone: 'yellow' }],
+      kpis: [
+        { label: 'TOTAL ORDER QTY (PCS):', value: totalQty.toLocaleString(), tone: 'cyan' },
+        { label: 'Total NO of PO', value: purchaseOrders.length, tone: 'magenta' },
+        { label: 'Total FOB Value ($)', value: `$${totalFob.toLocaleString()}`, tone: 'green' },
+      ],
+      columns: [
+        { header: 'SL', align: 'center' },
+        { header: 'ORDER NO (PO)', align: 'center' },
+        { header: 'JOB NO', align: 'center' },
+        { header: 'BUYER NAME', align: 'left' },
+        { header: 'STYLE NO', align: 'center' },
+        { header: 'ORDER QTY', align: 'right' },
+        { header: 'FOB ($)', align: 'right' },
+        { header: 'TOTAL AMOUNT ($)', align: 'right' },
+        { header: 'SHIPMENT DATE', align: 'center' },
+        { header: 'STATUS', align: 'center' },
+      ],
+      rows: purchaseOrders.map((po, idx) => ({
+        rowTone: po.status !== 'Confirmed' ? 'yellow' : 'normal',
+        cellTones: { 7: 'cyan', 9: po.status === 'Confirmed' ? 'green' : 'yellow' },
+        cells: [
+          idx + 1,
+          po.poNo,
+          po.jobNo || '-',
+          po.buyer.name,
+          po.style.styleNo,
+          po.orderQty.toLocaleString(),
+          `$${po.unitPrice.toFixed(2)}`,
+          `$${(po.orderQty * po.unitPrice).toLocaleString()}`,
+          new Date(po.shipmentDate).toLocaleDateString('en-GB'),
+          po.status,
+        ],
+      })),
+    };
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">
@@ -87,13 +141,31 @@ export default function PurchaseOrdersClient({
             Master PO registry, 2D Color-Size matrices, and work order allocations.
           </p>
         </div>
-        <MotionButton
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center space-x-2 rounded-md bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#0952cc] transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-          <span>New PO Entry</span>
-        </MotionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <MotionButton
+            type="button"
+            onClick={() => downloadGarmentsExcel(buildPoSummaryReport(), 'Purchase-Orders-Summary')}
+            className="inline-flex items-center space-x-1.5 rounded-md bg-[#00a854] px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#008f47]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Excel</span>
+          </MotionButton>
+          <MotionButton
+            type="button"
+            onClick={() => printGarmentsReport(buildPoSummaryReport())}
+            className="inline-flex items-center space-x-1.5 rounded-md bg-slate-800 px-3 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-slate-900"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print</span>
+          </MotionButton>
+          <MotionButton
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center space-x-2 rounded-md bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#0952cc] transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            <span>New PO Entry</span>
+          </MotionButton>
+        </div>
       </div>
 
       <MotionCard className="rounded-lg border border-[#cbd5e1] bg-white shadow-2xs overflow-hidden">

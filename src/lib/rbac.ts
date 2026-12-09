@@ -124,6 +124,7 @@ export interface UserSession {
   name: string;
   role: AppRole;
   roleName: string;
+  baseRole?: AppRole;
   factory: string;
 }
 
@@ -133,6 +134,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
     name: 'MD. NAIMUR RAHMAN',
     role: 'SUPERADMIN',
     roleName: 'System Super Admin',
+    baseRole: 'SUPERADMIN',
     factory: 'Regards Fashion Ltd.',
   },
   REGARDSTECH: {
@@ -140,6 +142,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
     name: 'REGARDS TECH',
     role: 'MERCHANDISER',
     roleName: 'Production Merchandiser',
+    baseRole: 'MERCHANDISER',
     factory: 'Regards Fashion Ltd.',
   },
   PLANNER: {
@@ -147,6 +150,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
     name: 'KAMAL HOSSAIN',
     role: 'PLANNER',
     roleName: 'Planning & TNA Manager',
+    baseRole: 'PLANNER',
     factory: 'Regards Fashion Ltd.',
   },
   PRODUCTION: {
@@ -154,6 +158,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
     name: 'RAFIQUL ISLAM',
     role: 'PRODUCTION',
     roleName: 'Floor Production Admin',
+    baseRole: 'PRODUCTION',
     factory: 'Regards Fashion Ltd.',
   },
   HRADMIN: {
@@ -161,6 +166,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
     name: 'TARIQUL HASAN',
     role: 'HR_ADMIN',
     roleName: 'HR & Payroll Controller',
+    baseRole: 'HR_ADMIN',
     factory: 'Regards Fashion Ltd.',
   },
   ACCOUNTS: {
@@ -168,6 +174,7 @@ export const PRESET_USERS: Record<string, UserSession> = {
     name: 'FARHANA RAHMAN',
     role: 'ACCOUNTANT',
     roleName: 'Finance & Accounts Manager',
+    baseRole: 'ACCOUNTANT',
     factory: 'Regards Fashion Ltd.',
   },
 };

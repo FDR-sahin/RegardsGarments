@@ -8,11 +8,17 @@ import {
   RotateCcw,
   Search,
   FileSpreadsheet,
+  Printer,
   ChevronsLeft,
   ChevronLeft,
   ChevronRight,
   ChevronsRight,
 } from 'lucide-react';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 export default function TnaDashboardPage() {
   const [activeTab, setActiveTab] = useState<'job-list' | 'request-list' | 'missing-date' | 'critical-job'>('job-list');
@@ -347,10 +353,140 @@ export default function TnaDashboardPage() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                const buildTnaReport = (): GarmentsReportConfig => {
+                  const rowsToExport = filteredJobs.filter((j) =>
+                    activeTab === 'missing-date' ? j.askingDt === '-' : true
+                  );
+                  const totalQty = rowsToExport.reduce((s, r) => s + r.orderQty, 0);
+                  const completeCount = rowsToExport.filter((r) => /complete/i.test(r.status)).length;
+                  const delayCount = rowsToExport.filter((r) => /delay/i.test(r.status)).length;
+                  return {
+                    headerTag: buyer || 'ALL BUYERS TNA',
+                    periodLabel: `Tab: ${activeTab.toUpperCase()}`,
+                    subPeriodLabel: `Rows: ${rowsToExport.length}`,
+                    bannerTitle: 'TIME & ACTION (TNA) MILESTONE SUMMARY',
+                    alerts: [
+                      { label: 'Delay Tasks Alert', value: delayCount, tone: delayCount > 0 ? 'red' : 'green' },
+                      { label: 'Missing Actual Date', value: rowsToExport.filter((r) => r.askingDt === '-').length, tone: 'yellow' },
+                    ],
+                    kpis: [
+                      { label: 'TOTAL ORDER QTY:', value: totalQty.toLocaleString(), tone: 'cyan' },
+                      { label: 'Total TNA Tasks', value: rowsToExport.length, tone: 'magenta' },
+                      { label: 'Complete Tasks', value: completeCount, tone: 'green' },
+                      { label: 'Delayed Tasks', value: delayCount, tone: delayCount > 0 ? 'orange' : 'green' },
+                    ],
+                    columns: [
+                      { header: 'SL', align: 'center' },
+                      { header: 'COMMENT', align: 'center' },
+                      { header: 'DEL MONTH', align: 'center' },
+                      { header: 'SHIP DATE', align: 'center' },
+                      { header: 'BUYER', align: 'left' },
+                      { header: 'JOB NO', align: 'center' },
+                      { header: 'PO NO', align: 'center' },
+                      { header: 'STYLE NO', align: 'center' },
+                      { header: 'ORDER QTY', align: 'right' },
+                      { header: 'TASK NAME', align: 'left' },
+                      { header: 'PLAN DATE', align: 'center' },
+                      { header: 'ACTUAL DATE', align: 'center' },
+                      { header: 'STATUS', align: 'center' },
+                    ],
+                    rows: rowsToExport.map((j) => ({
+                      rowTone: /delay/i.test(j.status) ? 'yellow' : 'normal',
+                      cellTones: {
+                        12: /complete/i.test(j.status) ? 'green' : /delay/i.test(j.status) ? 'red' : 'yellow',
+                      },
+                      cells: [
+                        j.sl,
+                        j.comment,
+                        j.delMonth,
+                        j.shipDate,
+                        j.buyer,
+                        j.jobNo,
+                        j.poNo,
+                        j.styleNo,
+                        j.orderQty.toLocaleString(),
+                        j.taskName,
+                        j.planDate,
+                        j.askingDt,
+                        j.status,
+                      ],
+                    })),
+                  };
+                };
+                downloadGarmentsExcel(buildTnaReport(), 'TNA-Milestone-Summary');
+              }}
               className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#00a854] px-3.5 text-xs font-semibold text-white hover:bg-[#008f47]"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
               <span>Download</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const rowsToExport = filteredJobs.filter((j) =>
+                  activeTab === 'missing-date' ? j.askingDt === '-' : true
+                );
+                const totalQty = rowsToExport.reduce((s, r) => s + r.orderQty, 0);
+                const completeCount = rowsToExport.filter((r) => /complete/i.test(r.status)).length;
+                const delayCount = rowsToExport.filter((r) => /delay/i.test(r.status)).length;
+                printGarmentsReport({
+                  headerTag: buyer || 'ALL BUYERS TNA',
+                  periodLabel: `Tab: ${activeTab.toUpperCase()}`,
+                  subPeriodLabel: `Rows: ${rowsToExport.length}`,
+                  bannerTitle: 'TIME & ACTION (TNA) MILESTONE SUMMARY',
+                  alerts: [
+                    { label: 'Delay Tasks Alert', value: delayCount, tone: delayCount > 0 ? 'red' : 'green' },
+                    { label: 'Missing Actual Date', value: rowsToExport.filter((r) => r.askingDt === '-').length, tone: 'yellow' },
+                  ],
+                  kpis: [
+                    { label: 'TOTAL ORDER QTY:', value: totalQty.toLocaleString(), tone: 'cyan' },
+                    { label: 'Total TNA Tasks', value: rowsToExport.length, tone: 'magenta' },
+                    { label: 'Complete Tasks', value: completeCount, tone: 'green' },
+                    { label: 'Delayed Tasks', value: delayCount, tone: delayCount > 0 ? 'orange' : 'green' },
+                  ],
+                  columns: [
+                    { header: 'SL', align: 'center' },
+                    { header: 'COMMENT', align: 'center' },
+                    { header: 'DEL MONTH', align: 'center' },
+                    { header: 'SHIP DATE', align: 'center' },
+                    { header: 'BUYER', align: 'left' },
+                    { header: 'JOB NO', align: 'center' },
+                    { header: 'PO NO', align: 'center' },
+                    { header: 'STYLE NO', align: 'center' },
+                    { header: 'ORDER QTY', align: 'right' },
+                    { header: 'TASK NAME', align: 'left' },
+                    { header: 'PLAN DATE', align: 'center' },
+                    { header: 'ACTUAL DATE', align: 'center' },
+                    { header: 'STATUS', align: 'center' },
+                  ],
+                  rows: rowsToExport.map((j) => ({
+                    rowTone: /delay/i.test(j.status) ? 'yellow' : 'normal',
+                    cellTones: {
+                      12: /complete/i.test(j.status) ? 'green' : /delay/i.test(j.status) ? 'red' : 'yellow',
+                    },
+                    cells: [
+                      j.sl,
+                      j.comment,
+                      j.delMonth,
+                      j.shipDate,
+                      j.buyer,
+                      j.jobNo,
+                      j.poNo,
+                      j.styleNo,
+                      j.orderQty.toLocaleString(),
+                      j.taskName,
+                      j.planDate,
+                      j.askingDt,
+                      j.status,
+                    ],
+                  })),
+                });
+              }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-slate-800 px-3 text-xs font-semibold text-white hover:bg-slate-900"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Print</span>
             </button>
           </div>
         </div>

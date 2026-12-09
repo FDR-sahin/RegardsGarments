@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionFromRequest } from '@/lib/auth';
 import { answerFromErpDatabase } from '@/lib/erp-assistant';
 import {
   buildProactiveGreeting,
@@ -11,20 +12,22 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const session = getSessionFromRequest(req);
+    if (!session) {
+      return NextResponse.json({ error: 'Authentication required. Please sign in.' }, { status: 401 });
+    }
+
     const body = await req.json();
     const mode = typeof body?.mode === 'string' ? body.mode : 'query';
     const message = typeof body?.message === 'string' ? body.message : '';
     const lastContext = body?.context && typeof body.context === 'object' ? body.context : null;
     const history = Array.isArray(body?.history) ? body.history : undefined;
-    const role = typeof body?.role === 'string' ? body.role : 'SUPERADMIN';
-    const username = typeof body?.username === 'string' ? body.username : role;
+    const role = session.role;
+    const username = session.username;
     const currentPath = typeof body?.currentPath === 'string' ? body.currentPath : undefined;
 
     if (mode === 'greeting') {
-      const greeting = await buildProactiveGreeting(
-        typeof body?.name === 'string' ? body.name : username,
-        role
-      );
+      const greeting = await buildProactiveGreeting(session.name || username, role);
       return NextResponse.json({ data: greeting });
     }
 

@@ -28,7 +28,6 @@ import {
   Package,
   Loader2,
 } from 'lucide-react';
-import { PRESET_USERS, AppRole } from '@/lib/rbac';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, ERP_EASE } from '@/components/MotionPrimitives';
 
@@ -59,16 +58,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const demoAccounts = [
-    { label: 'Super Admin', user: 'SUPERADMIN' },
-    { label: 'Merchandiser', user: 'REGARDSTECH' },
-    { label: 'HR & Payroll', user: 'HRADMIN' },
-    { label: 'Accounts', user: 'ACCOUNTS' },
-    { label: 'Planner', user: 'PLANNER' },
-    { label: 'Production', user: 'PRODUCTION' },
-  ];
-
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) {
       setError('Please enter both User Name and Password.');
@@ -77,31 +67,29 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
 
-    const upper = username.trim().toUpperCase();
-    const session = PRESET_USERS[upper] || {
-      username: upper,
-      name: upper,
-      role: 'MERCHANDISER' as AppRole,
-      roleName: 'Standard User',
-      factory: company,
-    };
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          company,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.user) {
+        setError(json?.error || 'Invalid user name or password.');
+        setLoading(false);
+        return;
+      }
 
-    localStorage.setItem('rg_user', JSON.stringify(session));
-
-    setTimeout(() => {
+      localStorage.setItem('rg_user', JSON.stringify(json.user));
       window.location.href = '/dashboard';
-    }, 200);
-  };
-
-  const handleQuickSeedLogin = (userKey: string) => {
-    setLoading(true);
-    const session = PRESET_USERS[userKey];
-    if (session) {
-      localStorage.setItem('rg_user', JSON.stringify({ ...session, factory: company }));
+    } catch {
+      setError('Unable to reach authentication service. Please try again.');
+      setLoading(false);
     }
-    setTimeout(() => {
-      window.location.href = '/dashboard';
-    }, 150);
   };
 
   return (
@@ -285,7 +273,9 @@ export default function LoginPage() {
                 <label className="block text-xs font-semibold text-[#334155]">Password</label>
                 <button
                   type="button"
-                  onClick={() => setError('Use any 1-click demo role below or enter SUPERADMIN / 1234.')}
+                  onClick={() =>
+                    setError('Password resets are managed by System Super Admin. Please contact your IT administrator.')
+                  }
                   className="text-xs font-medium text-[#0b63f6] hover:underline"
                 >
                   Forgot password?
@@ -323,30 +313,14 @@ export default function LoginPage() {
             </MotionButton>
           </form>
 
-          {/* Clean Quick Role Switcher Divider */}
-          <div className="space-y-3 pt-1">
-            <div className="relative flex items-center justify-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#e2e8f0]" />
-              </div>
-              <span className="relative bg-white px-3 text-[11px] font-medium text-[#64748b]">
-                Quick Role Access
-              </span>
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600">
+            <div className="flex items-center gap-2 font-semibold text-slate-800">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#0b63f6]" />
+              <span>Authorized Personnel Only</span>
             </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              {demoAccounts.map((demo) => (
-                <MotionButton
-                  key={demo.user}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleQuickSeedLogin(demo.user)}
-                  className="flex items-center justify-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] shadow-2xs transition hover:border-[#0b63f6]/50 hover:bg-[#f8fafc] hover:text-[#0b63f6]"
-                >
-                  <span>{demo.label}</span>
-                </MotionButton>
-              ))}
-            </div>
+            <p className="mt-1 leading-relaxed text-slate-500">
+              Public demo access is disabled. Sign in with your verified corporate credentials. Super Admin accounts can switch across all factory roles after login.
+            </p>
           </div>
         </motion.div>
 

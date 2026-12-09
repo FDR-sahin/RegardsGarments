@@ -1,9 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Receipt, Plus, X, Loader2, CheckCircle2 } from 'lucide-react';
+import { Receipt, Plus, X, Loader2, CheckCircle2, Printer, FileSpreadsheet } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 interface AccountHead {
   id: string;
@@ -102,6 +107,51 @@ export default function VouchersPage() {
     }
   };
 
+  const buildVoucherReport = (): GarmentsReportConfig => {
+    const visible = filterType === 'ALL' ? vouchers : vouchers.filter((v) => v.voucherType === filterType);
+    const totalAmt = visible.reduce((s, v) => s + v.amount, 0);
+    return {
+      headerTag: 'GENERAL LEDGER',
+      periodLabel: `Filter: ${filterType}`,
+      subPeriodLabel: `Entries: ${visible.length}`,
+      bannerTitle: 'ACCOUNTING VOUCHER & EXPENSE LEDGER SUMMARY',
+      alerts: [{ label: 'Total Ledger Entries', value: visible.length, tone: 'green' }],
+      kpis: [
+        { label: 'TOTAL VOUCHER VALUE (BDT):', value: `৳${totalAmt.toLocaleString()}`, tone: 'cyan' },
+        { label: 'Receipts', value: visible.filter((v) => v.voucherType === 'Receipt').length, tone: 'green' },
+        { label: 'Payments', value: visible.filter((v) => v.voucherType === 'Payment').length, tone: 'yellow' },
+      ],
+      columns: [
+        { header: 'SL', align: 'center' },
+        { header: 'VOUCHER NO', align: 'center' },
+        { header: 'TYPE', align: 'center' },
+        { header: 'DATE', align: 'center' },
+        { header: 'GL ACCOUNT HEAD', align: 'left' },
+        { header: 'PARTY NAME', align: 'left' },
+        { header: 'DR/CR', align: 'center' },
+        { header: 'AMOUNT (BDT)', align: 'right' },
+        { header: 'NARRATION', align: 'left' },
+        { header: 'STATUS', align: 'center' },
+      ],
+      rows: visible.map((v, idx) => ({
+        rowTone: v.voucherType === 'Payment' ? 'yellow' : 'normal',
+        cellTones: { 7: 'cyan', 9: 'green' },
+        cells: [
+          idx + 1,
+          v.voucherNo,
+          v.voucherType,
+          new Date(v.voucherDate).toLocaleDateString('en-GB'),
+          `${v.account.code} - ${v.account.name}`,
+          v.partyName || '-',
+          v.drCr,
+          v.amount.toLocaleString(),
+          v.narration,
+          v.status,
+        ],
+      })),
+    };
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -136,6 +186,22 @@ export default function VouchersPage() {
               </motion.span>
             )}
           </AnimatePresence>
+          <MotionButton
+            type="button"
+            onClick={() => downloadGarmentsExcel(buildVoucherReport(), 'Accounting-Vouchers-Summary')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#00a854] px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#008f47]"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Excel</span>
+          </MotionButton>
+          <MotionButton
+            type="button"
+            onClick={() => printGarmentsReport(buildVoucherReport())}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-900"
+          >
+            <Printer className="h-4 w-4" />
+            <span>Print</span>
+          </MotionButton>
           <MotionButton
             onClick={() => setIsModalOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#0952cc]"

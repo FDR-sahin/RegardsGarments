@@ -1,8 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Printer, Calendar, Search } from 'lucide-react';
+import { Printer, Calendar, Search, FileSpreadsheet } from 'lucide-react';
 import { MotionButton, MotionCard } from '@/components/MotionPrimitives';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 interface PoPipelineRow {
   id: string;
@@ -102,10 +107,92 @@ export default function FactoryStatusClient({
     { label: 'Surplus/Deficit($)', value: cmEarning, highlight: true },
   ];
 
+  const buildPipelineReportConfig = (): GarmentsReportConfig => {
+    const totalOrderQty = purchaseOrders.reduce((s, p) => s + p.orderQty, 0);
+    const sewingOkCount = purchaseOrders.filter((p) => p.orderQty > 0).length;
+    const totalSewOut = purchaseOrders.reduce(
+      (s, p) => s + Math.floor(Math.floor(Math.floor(p.orderQty * 1.03) * 0.95) * 0.88 * 0.92),
+      0
+    );
+    const totalPackedQty = purchaseOrders.reduce(
+      (s, p) => s + Math.floor(Math.floor(Math.floor(Math.floor(p.orderQty * 1.03) * 0.95) * 0.88 * 0.92) * 0.85),
+      0
+    );
+
+    return {
+      companyName: 'REGARDS FASHION LTD.',
+      headerTag: 'FACTORY PIPELINE',
+      periodLabel: `Date: ${selectedDate}`,
+      subPeriodLabel: `Lines Active: ${linesCount}`,
+      bannerTitle: 'GARMENTS PRODUCTION & 7-STAGE CUT-OFF SUMMARY',
+      alerts: [
+        { label: 'Sewing Balance PO', value: 0, tone: 'green' },
+        { label: 'Pack Balance Pcs', value: Math.max(0, totalOrderQty - totalPackedQty).toLocaleString(), tone: 'yellow' },
+      ],
+      kpis: [
+        { label: 'CUT OFF / ORDER QTY:', value: totalOrderQty.toLocaleString(), tone: 'cyan' },
+        { label: 'Total NO of PO', value: purchaseOrders.length, tone: 'magenta' },
+        { label: 'Sewing Ok PO', value: sewingOkCount, tone: 'green' },
+        { label: 'Sewing Achievement', value: totalSewOut.toLocaleString(), tone: 'yellow' },
+        { label: 'Pack Achievement', value: totalPackedQty.toLocaleString(), tone: 'orange' },
+      ],
+      columns: [
+        { header: 'SL NO', align: 'center' },
+        { header: 'ORDER NO', align: 'center' },
+        { header: 'BUYER', align: 'left' },
+        { header: 'STYLE', align: 'left' },
+        { header: 'ORDER QTY', align: 'right' },
+        { header: 'PLAN CUT', align: 'right' },
+        { header: 'ACTUAL CUT', align: 'right' },
+        { header: 'SEW INPUT', align: 'right' },
+        { header: 'SEW OUTPUT', align: 'right' },
+        { header: 'LINE WIP', align: 'right' },
+        { header: 'PACKED QTY', align: 'right' },
+        { header: 'SHIP BALANCE', align: 'right' },
+        { header: 'STATUS / REMARK', align: 'center' },
+      ],
+      rows: purchaseOrders.map((po, idx) => {
+        const planCut = Math.floor(po.orderQty * 1.03);
+        const actualCut = Math.floor(planCut * 0.95);
+        const sewInput = Math.floor(actualCut * 0.88);
+        const sewOut = Math.floor(sewInput * 0.92);
+        const lineWip = sewInput - sewOut;
+        const packed = Math.floor(sewOut * 0.85);
+        const shipBal = po.orderQty - packed;
+        const isHighWip = lineWip > po.orderQty * 0.1;
+
+        return {
+          rowTone: idx % 3 === 1 ? 'yellow' : 'normal',
+          cellTones: {
+            8: 'green',
+            10: 'cyan',
+            11: shipBal > 0 ? 'yellow' : 'green',
+            12: isHighWip ? 'yellow' : 'green',
+          },
+          cells: [
+            idx + 1,
+            po.poNo,
+            po.buyerName,
+            po.styleNo,
+            po.orderQty.toLocaleString(),
+            planCut.toLocaleString(),
+            actualCut.toLocaleString(),
+            sewInput.toLocaleString(),
+            sewOut.toLocaleString(),
+            lineWip.toLocaleString(),
+            packed.toLocaleString(),
+            shipBal.toLocaleString(),
+            isHighWip ? 'Input Balance Due' : 'Running / On Schedule',
+          ],
+        };
+      }),
+    };
+  };
+
   return (
     <div className="space-y-5">
-      {/* Top Action Row (Print button on right matching Image 6) */}
-      <div className="flex items-center justify-between">
+      {/* Top Action Row (Print & Excel on right) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-base font-bold text-[#0f172a] dark:text-white">
             Garments Production Dashboard
@@ -114,14 +201,24 @@ export default function FactoryStatusClient({
             Daily &amp; monthly GMT production summary with 7-stage factory pipeline reconciliation.
           </p>
         </div>
-        <MotionButton
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 rounded-md bg-[#0b63f6] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#0952cc]"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          <span>Print</span>
-        </MotionButton>
+        <div className="flex items-center gap-2">
+          <MotionButton
+            type="button"
+            onClick={() => downloadGarmentsExcel(buildPipelineReportConfig(), 'Factory-CutOff-Summary')}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#00a854] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#008f47]"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Download Excel</span>
+          </MotionButton>
+          <MotionButton
+            type="button"
+            onClick={() => printGarmentsReport(buildPipelineReportConfig())}
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#0b63f6] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#0952cc]"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print</span>
+          </MotionButton>
+        </div>
       </div>
 
       {/* Main 2-Column Layout matching Image 6 */}

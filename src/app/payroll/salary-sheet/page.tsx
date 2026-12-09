@@ -1,9 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Banknote, FileText, CheckCircle2, Loader2, Printer, Send } from 'lucide-react';
+import { Banknote, FileText, CheckCircle2, Loader2, Printer, Send, FileSpreadsheet } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 interface PayrollRow {
   id: string;
@@ -101,6 +106,92 @@ export default function SalarySheetPage() {
     }
   };
 
+  const buildSalarySheetReport = (): GarmentsReportConfig => ({
+    headerTag: `PAYROLL ${monthKey}`,
+    periodLabel: `Wage Month: ${monthKey}`,
+    subPeriodLabel: `Employees: ${currentMonthRows.length}`,
+    bannerTitle: `MONTHLY SALARY & WAGE SUMMARY (${monthKey})`,
+    alerts: [
+      { label: 'Disbursement Status', value: allPaid ? 'PAID' : 'PENDING', tone: allPaid ? 'green' : 'yellow' },
+    ],
+    kpis: [
+      { label: 'TOTAL NET PAYABLE (BDT):', value: `৳${totalNet.toLocaleString()}`, tone: 'cyan' },
+      { label: 'Employees in Sheet', value: currentMonthRows.length, tone: 'magenta' },
+      { label: 'Total OT Pay', value: `৳${totalOt.toLocaleString()}`, tone: 'yellow' },
+      { label: 'Hajira Bonus', value: `৳${totalBonus.toLocaleString()}`, tone: 'green' },
+    ],
+    columns: [
+      { header: 'SL', align: 'center' },
+      { header: 'EMP CODE', align: 'center' },
+      { header: 'EMPLOYEE NAME', align: 'left' },
+      { header: 'DEPT / DESIGNATION', align: 'left' },
+      { header: 'GROSS (BDT)', align: 'right' },
+      { header: 'BASIC', align: 'right' },
+      { header: 'H.RENT', align: 'right' },
+      { header: 'P / A / L', align: 'center' },
+      { header: 'OT PAY', align: 'right' },
+      { header: 'BONUS', align: 'right' },
+      { header: 'ABSENT DED.', align: 'right' },
+      { header: 'NET PAYABLE', align: 'right' },
+      { header: 'STATUS', align: 'center' },
+    ],
+    rows: currentMonthRows.map((r, idx) => ({
+      rowTone: r.absentDays > 0 ? 'yellow' : 'normal',
+      cellTones: {
+        11: 'cyan',
+        12: r.status === 'Paid' ? 'green' : 'yellow',
+      },
+      cells: [
+        idx + 1,
+        r.empCode,
+        r.empName,
+        `${r.department} / ${r.designation}`,
+        r.grossSalary.toLocaleString(),
+        r.basicSalary.toLocaleString(),
+        r.houseRent.toLocaleString(),
+        `${r.presentDays}/${r.absentDays}/${r.lateDays}`,
+        `${r.otAmount.toLocaleString()} (${r.otHours}h)`,
+        r.attendanceBonus.toLocaleString(),
+        r.absentDeduction.toLocaleString(),
+        r.netPayable.toLocaleString(),
+        r.status,
+      ],
+    })),
+  });
+
+  const printSinglePayslip = (r: PayrollRow) => {
+    printGarmentsReport({
+      orientation: 'portrait',
+      headerTag: `PAYSLIP ${r.empCode}`,
+      periodLabel: `Month: ${r.monthKey}`,
+      subPeriodLabel: `Pay Mode: ${r.payMode}`,
+      bannerTitle: `EMPLOYEE SALARY PAYSLIP — ${r.empName.toUpperCase()}`,
+      alerts: [
+        { label: 'Attendance Bonus', value: r.attendanceBonus > 0 ? 'ELIGIBLE' : 'N/A', tone: r.attendanceBonus > 0 ? 'green' : 'yellow' },
+      ],
+      kpis: [
+        { label: 'NET PAYABLE:', value: `৳${r.netPayable.toLocaleString()}`, tone: 'cyan' },
+        { label: 'Gross Salary', value: `৳${r.grossSalary.toLocaleString()}`, tone: 'green' },
+        { label: 'Status', value: r.status, tone: r.status === 'Paid' ? 'green' : 'yellow' },
+      ],
+      columns: [
+        { header: 'SL', align: 'center' },
+        { header: 'SALARY COMPONENT / PARTICULARS', align: 'left' },
+        { header: 'ATTENDANCE / NOTES', align: 'center' },
+        { header: 'AMOUNT (BDT)', align: 'right' },
+      ],
+      rows: [
+        { cells: [1, 'Basic Salary', `${r.presentDays} Present Days`, r.basicSalary.toLocaleString()] },
+        { cells: [2, 'House Rent Allowance (50%)', r.department, r.houseRent.toLocaleString()] },
+        { cells: [3, 'Medical + Conveyance + Food Allowance', 'Statutory Fixed', (r.medicalAllow + r.conveyanceAllow + r.foodAllow).toLocaleString()] },
+        { cells: [4, 'Overtime Payment (2x Labor Law)', `${r.otHours} hrs`, `+${r.otAmount.toLocaleString()}`], cellTones: { 3: 'cyan' } },
+        { cells: [5, 'Attendance (Hajira) Bonus', 'Zero Absent/Late', `+${r.attendanceBonus.toLocaleString()}`], cellTones: { 3: 'green' } },
+        { cells: [6, 'Absent Deduction', `${r.absentDays} Day(s)`, `-${r.absentDeduction.toLocaleString()}`], rowTone: r.absentDays > 0 ? 'yellow' : 'normal' },
+        { cells: ['TOTAL', 'NET PAYABLE SALARY', r.payMode, `৳${r.netPayable.toLocaleString()}`], rowTone: 'cyan' },
+      ],
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -130,6 +221,22 @@ export default function SalarySheetPage() {
           >
             {working && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             <span>Compute Salary Sheet</span>
+          </MotionButton>
+          <MotionButton
+            onClick={() => downloadGarmentsExcel(buildSalarySheetReport(), `Salary-Sheet-${monthKey}`)}
+            disabled={currentMonthRows.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#00a854] px-3 py-2 text-xs font-bold text-white hover:bg-[#008f47] disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Excel</span>
+          </MotionButton>
+          <MotionButton
+            onClick={() => printGarmentsReport(buildSalarySheetReport())}
+            disabled={currentMonthRows.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b63f6] px-3 py-2 text-xs font-bold text-white hover:bg-[#0952cc] disabled:opacity-50"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print</span>
           </MotionButton>
           <MotionButton
             onClick={handleDisburseToAccounting}
@@ -289,7 +396,7 @@ export default function SalarySheetPage() {
                 Close
               </MotionButton>
               <MotionButton
-                onClick={() => window.print()}
+                onClick={() => printSinglePayslip(selectedSlip)}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b63f6] px-3.5 py-1.5 text-xs font-bold text-white"
               >
                 <Printer className="h-3.5 w-3.5" />

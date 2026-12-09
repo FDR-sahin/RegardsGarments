@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Bot,
   MessageSquare,
@@ -82,6 +82,7 @@ function renderFormattedText(text: string) {
 
 export default function ErpChatbot({ currentUser }: { currentUser: UserSession }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -110,14 +111,16 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
       if (!voiceOutput || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
-        // Clean markdown, emojis, bullets, and keep spoken summary crisp
+        // Clean markdown, currency symbols, emojis, bullets, and keep spoken summary crisp
         const firstLine = text
           .split('\n')[0]
+          .replace(/৳/g, ' taka ')
+          .replace(/\$/g, ' dollar ')
           .replace(/[*`•>]/g, '')
           .replace(/[\u{1F300}-\u{1FAFF}]/gu, '')
           .replace(/\s+/g, ' ')
           .trim()
-          .slice(0, 180);
+          .slice(0, 200);
         if (!firstLine) return;
 
         const utter = new SpeechSynthesisUtterance(firstLine);
@@ -192,6 +195,20 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
     }
   }, [isOpen, greetingLoaded, loadProactiveGreeting]);
 
+  // Reload live agent greeting & permissions whenever Super Admin switches active role
+  const prevRoleRef = useRef(currentUser.role);
+  useEffect(() => {
+    if (prevRoleRef.current !== currentUser.role) {
+      prevRoleRef.current = currentUser.role;
+      setLastContext(null);
+      if (isOpen) {
+        loadProactiveGreeting();
+      } else {
+        setGreetingLoaded(false);
+      }
+    }
+  }, [currentUser.role, isOpen, loadProactiveGreeting]);
+
   const sendMessage = async (rawText: string) => {
     const trimmed = rawText.trim();
     if (!trimmed || loading) return;
@@ -247,6 +264,9 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
       };
       setMessages((prev) => [...prev, botMsg]);
       speakText(payload.answer);
+      if (payload.navigateTo && payload.navigateTo !== pathname) {
+        router.push(payload.navigateTo);
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -292,6 +312,10 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
         },
       ]);
       speakText(payload.answer);
+      router.refresh();
+      window.dispatchEvent(
+        new CustomEvent('erp:data-updated', { detail: { actionType: action.actionType } })
+      );
     } catch (err) {
       setMessages((prev) => [
         ...prev,

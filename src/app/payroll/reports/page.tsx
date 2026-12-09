@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { FileText, Printer, ShieldAlert, Award, UserCheck, CheckSquare } from 'lucide-react';
+import { FileText, Printer, ShieldAlert, Award, UserCheck, CheckSquare, FileSpreadsheet } from 'lucide-react';
+import {
+  downloadGarmentsExcel,
+  printGarmentsReport,
+  type GarmentsReportConfig,
+} from '@/lib/erp-export';
 
 export default function HrReportsPage() {
   const [activeReport, setActiveReport] = useState<'recruitment' | 'discipline' | 'attendance-summary'>('recruitment');
@@ -34,6 +39,70 @@ export default function HrReportsPage() {
     } else {
       setSelectedDocs([...selectedDocs, id]);
     }
+  };
+
+  const buildPacketConfig = (): GarmentsReportConfig => {
+    const chosen = recruitmentDocs.filter((d) => selectedDocs.includes(d.id));
+    return {
+      headerTag: 'HR COMPLIANCE',
+      periodLabel: 'Packet: 16 Statutory Forms',
+      subPeriodLabel: `Selected: ${chosen.length} of 16`,
+      bannerTitle: 'WORKER ONBOARDING & RECRUITMENT COMPLIANCE DOSSIER',
+      alerts: [
+        { label: 'Selected Forms Ready', value: chosen.length, tone: 'green' },
+      ],
+      kpis: [
+        { label: 'TOTAL STATUTORY FORMS:', value: 16, tone: 'cyan' },
+        { label: 'Selected for Print', value: chosen.length, tone: 'green' },
+      ],
+      columns: [
+        { header: 'FORM NO', align: 'center' },
+        { header: 'DOCUMENT TITLE', align: 'left' },
+        { header: 'CATEGORY', align: 'center' },
+        { header: 'COMPLIANCE STANDARD', align: 'left' },
+        { header: 'STATUS', align: 'center' },
+      ],
+      rows: recruitmentDocs.map((d) => {
+        const isSel = selectedDocs.includes(d.id);
+        return {
+          rowTone: isSel ? 'normal' : 'yellow',
+          cellTones: { 4: isSel ? 'green' : 'yellow' },
+          cells: [
+            `FORM-${d.id.padStart(2, '0')}`,
+            d.title,
+            d.category,
+            'Bangladesh Labor Act / Buyer Audit',
+            isSel ? 'INCLUDED' : 'SKIPPED',
+          ],
+        };
+      }),
+    };
+  };
+
+  const printWarningLetter = (stage: '1st Warning Letter' | '2nd Warning Notice' | '3rd Notice & Lefty Termination', days: number, note: string) => {
+    printGarmentsReport({
+      orientation: 'portrait',
+      headerTag: 'LABOR LAW NOTICE',
+      periodLabel: `Stage: ${stage}`,
+      subPeriodLabel: `Absence Days: ${days}+`,
+      bannerTitle: `DISCIPLINARY ABSENCE NOTICE — ${stage.toUpperCase()}`,
+      alerts: [{ label: 'Compliance Classification', value: 'STATUTORY', tone: stage.startsWith('3rd') ? 'red' : 'yellow' }],
+      kpis: [
+        { label: 'NOTICE STAGE:', value: stage, tone: stage.startsWith('3rd') ? 'red' : 'orange' },
+        { label: 'Statutory Reply Window', value: '10 Days', tone: 'cyan' },
+      ],
+      columns: [
+        { header: 'SECTION', align: 'center' },
+        { header: 'STATUTORY REQUIREMENT', align: 'left' },
+        { header: 'DETAILS / ACTION REQUIRED', align: 'left' },
+        { header: 'STATUS', align: 'center' },
+      ],
+      rows: [
+        { cells: ['01', 'Employee Code & Name', 'Selected Absentee Worker (Fill/Assign at Dispatch)', 'REQUIRED'] },
+        { cells: ['02', 'Continuous Unexcused Absence', `${days} consecutive working days without prior leave`, 'FLAGGED'], rowTone: 'yellow' },
+        { cells: ['03', 'Notice Directive', note, 'ISSUED'], cellTones: { 3: stage.startsWith('3rd') ? 'red' : 'green' } },
+      ],
+    });
   };
 
   return (
@@ -78,19 +147,92 @@ export default function HrReportsPage() {
                 Check desired statutory forms to generate in a single multi-page PDF/print dossier.
               </p>
             </div>
-            <button
-              onClick={() => window.print()}
-              className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow hover:bg-blue-700"
-            >
-              <Printer className="h-4 w-4" />
-              <span>Generate Packet ({selectedDocs.length} Selected)</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => downloadGarmentsExcel(buildPacketConfig(), 'HR-Compliance-16-Forms')}
+                className="flex items-center space-x-1.5 rounded-lg bg-[#00a854] px-3.5 py-1.5 text-xs font-bold text-white shadow hover:bg-[#008f47]"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                <span>Excel</span>
+              </button>
+              <button
+                onClick={() => printGarmentsReport(buildPacketConfig())}
+                className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow hover:bg-blue-700"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Generate Packet ({selectedDocs.length} Selected)</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {recruitmentDocs.map((doc) => {
               const isChecked = selectedDocs.includes(doc.id);
-              return (
+              const buildPacketConfig = (): GarmentsReportConfig => {
+    const chosen = recruitmentDocs.filter((d) => selectedDocs.includes(d.id));
+    return {
+      headerTag: 'HR COMPLIANCE',
+      periodLabel: 'Packet: 16 Statutory Forms',
+      subPeriodLabel: `Selected: ${chosen.length} of 16`,
+      bannerTitle: 'WORKER ONBOARDING & RECRUITMENT COMPLIANCE DOSSIER',
+      alerts: [
+        { label: 'Selected Forms Ready', value: chosen.length, tone: 'green' },
+      ],
+      kpis: [
+        { label: 'TOTAL STATUTORY FORMS:', value: 16, tone: 'cyan' },
+        { label: 'Selected for Print', value: chosen.length, tone: 'green' },
+      ],
+      columns: [
+        { header: 'FORM NO', align: 'center' },
+        { header: 'DOCUMENT TITLE', align: 'left' },
+        { header: 'CATEGORY', align: 'center' },
+        { header: 'COMPLIANCE STANDARD', align: 'left' },
+        { header: 'STATUS', align: 'center' },
+      ],
+      rows: recruitmentDocs.map((d) => {
+        const isSel = selectedDocs.includes(d.id);
+        return {
+          rowTone: isSel ? 'normal' : 'yellow',
+          cellTones: { 4: isSel ? 'green' : 'yellow' },
+          cells: [
+            `FORM-${d.id.padStart(2, '0')}`,
+            d.title,
+            d.category,
+            'Bangladesh Labor Act / Buyer Audit',
+            isSel ? 'INCLUDED' : 'SKIPPED',
+          ],
+        };
+      }),
+    };
+  };
+
+  const printWarningLetter = (stage: '1st Warning Letter' | '2nd Warning Notice' | '3rd Notice & Lefty Termination', days: number, note: string) => {
+    printGarmentsReport({
+      orientation: 'portrait',
+      headerTag: 'LABOR LAW NOTICE',
+      periodLabel: `Stage: ${stage}`,
+      subPeriodLabel: `Absence Days: ${days}+`,
+      bannerTitle: `DISCIPLINARY ABSENCE NOTICE — ${stage.toUpperCase()}`,
+      alerts: [{ label: 'Compliance Classification', value: 'STATUTORY', tone: stage.startsWith('3rd') ? 'red' : 'yellow' }],
+      kpis: [
+        { label: 'NOTICE STAGE:', value: stage, tone: stage.startsWith('3rd') ? 'red' : 'orange' },
+        { label: 'Statutory Reply Window', value: '10 Days', tone: 'cyan' },
+      ],
+      columns: [
+        { header: 'SECTION', align: 'center' },
+        { header: 'STATUTORY REQUIREMENT', align: 'left' },
+        { header: 'DETAILS / ACTION REQUIRED', align: 'left' },
+        { header: 'STATUS', align: 'center' },
+      ],
+      rows: [
+        { cells: ['01', 'Employee Code & Name', 'Selected Absentee Worker (Fill/Assign at Dispatch)', 'REQUIRED'] },
+        { cells: ['02', 'Continuous Unexcused Absence', `${days} consecutive working days without prior leave`, 'FLAGGED'], rowTone: 'yellow' },
+        { cells: ['03', 'Notice Directive', note, 'ISSUED'], cellTones: { 3: stage.startsWith('3rd') ? 'red' : 'green' } },
+      ],
+    });
+  };
+
+  return (
                 <div
                   key={doc.id}
                   onClick={() => toggleDoc(doc.id)}
@@ -137,21 +279,57 @@ export default function HrReportsPage() {
               <p className="text-slate-600 dark:text-slate-300">
                 Dispatched after 10 consecutive days of unexcused absence. Requests worker to report within 10 days.
               </p>
-              <button className="rounded bg-amber-600 text-white font-bold px-3 py-1 text-xs">Print Letter 1</button>
+              <button
+                type="button"
+                onClick={() =>
+                  printWarningLetter(
+                    '1st Warning Letter',
+                    10,
+                    'Dispatched after 10 consecutive days of unexcused absence. Worker must report within 10 days.'
+                  )
+                }
+                className="rounded bg-amber-600 text-white font-bold px-3 py-1 text-xs hover:bg-amber-700"
+              >
+                Print Letter 1
+              </button>
             </div>
             <div className="rounded-xl border border-orange-200 bg-orange-50/50 p-4 space-y-2 dark:border-orange-900/60 dark:bg-orange-950/20">
               <span className="font-black text-orange-800 dark:text-orange-300">2nd Warning Notice</span>
               <p className="text-slate-600 dark:text-slate-300">
                 Dispatched after failure to respond to Letter 1. Informs inquiry committee appointment.
               </p>
-              <button className="rounded bg-orange-600 text-white font-bold px-3 py-1 text-xs">Print Letter 2</button>
+              <button
+                type="button"
+                onClick={() =>
+                  printWarningLetter(
+                    '2nd Warning Notice',
+                    20,
+                    'Failure to respond to Letter 1. Inquiry committee appointed; final opportunity to appear.'
+                  )
+                }
+                className="rounded bg-orange-600 text-white font-bold px-3 py-1 text-xs hover:bg-orange-700"
+              >
+                Print Letter 2
+              </button>
             </div>
             <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2 dark:border-red-900/60 dark:bg-red-950/20">
-              <span className="font-black text-red-800 dark:text-red-300">3rd Notice & Lefty Termination</span>
+              <span className="font-black text-red-800 dark:text-red-300">3rd Notice &amp; Lefty Termination</span>
               <p className="text-slate-600 dark:text-slate-300">
                 Final registered notice sent via registered post. Formally registers employee under Lefty status.
               </p>
-              <button className="rounded bg-red-600 text-white font-bold px-3 py-1 text-xs">Print Letter 3</button>
+              <button
+                type="button"
+                onClick={() =>
+                  printWarningLetter(
+                    '3rd Notice & Lefty Termination',
+                    30,
+                    'Final registered post notice. Formally registers worker under Lefty termination under Labor Law.'
+                  )
+                }
+                className="rounded bg-red-600 text-white font-bold px-3 py-1 text-xs hover:bg-red-700"
+              >
+                Print Letter 3
+              </button>
             </div>
           </div>
         </div>

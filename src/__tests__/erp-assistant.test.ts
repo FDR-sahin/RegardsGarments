@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { answerFromErpDatabase } from '@/lib/erp-assistant';
 import { parseErpQuery } from '@/lib/erp-nlu';
+import { buildProactiveGreeting, planAgentAction, runEnabledAutomations } from '@/lib/erp-agent-actions';
 
 describe('RegardsGarmentsERP NLU & Database Assistant', () => {
   test('1. Handles typos & indirect supplier queries cleanly (not conflated with buyers)', async () => {
@@ -101,5 +102,98 @@ describe('RegardsGarmentsERP NLU & Database Assistant', () => {
   test('11. Out-of-scope guard still rejects unrelated questions cleanly', async () => {
     const res = await answerFromErpDatabase('Ajke Dhaka weather kemon?');
     expect(res.outOfScope).toBe(true);
+  });
+
+  test('12. Accounting, Export L/C, and Monthly Salary Sheet queries work', async () => {
+    const accRes = await answerFromErpDatabase('accounting summary ar voucher dekhaw');
+    expect(accRes.outOfScope).toBeFalsy();
+    expect(accRes.answer).toContain('Accounting Summary');
+    expect(accRes.sources).toContain('AccountingVoucher');
+
+    const lcRes = await answerFromErpDatabase('export lc koto takar baki?');
+    expect(lcRes.answer).toContain('Export L/C Summary');
+
+    const slipRes = await answerFromErpDatabase('monthly salary sheet koto?');
+    expect(slipRes.answer).toContain('Salary Sheet');
+    expect(slipRes.rows?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test('13. Proactive Agent Greeting greets user personally with live ERP metrics', async () => {
+    const greet = await buildProactiveGreeting('MD. NAIMUR RAHMAN', 'SUPERADMIN');
+    expect(greet.answer).toContain('Assalamu Alaikum');
+    expect(greet.answer).toContain('MD. NAIMUR RAHMAN');
+    expect(greet.metrics?.length).toBe(4);
+  });
+
+  test('14. AI Agent plans write commands with confirmation card & enforces RBAC security', async () => {
+    // Authorized SUPERADMIN gets confirmation preview for leave approval
+    const okPlan = await planAgentAction('Al-Amin er leave approve kore dao', 'SUPERADMIN', 'SUPERADMIN');
+    expect(okPlan.handled).toBe(true);
+    expect(okPlan.pendingAction?.actionType).toBe('APPROVE_LEAVE');
+    expect(okPlan.pendingAction?.fields.some((f) => f.value.includes('Al-Amin'))).toBe(true);
+
+    // Unauthorized PLANNER trying to disburse salary is blocked by RBAC!
+    const blockedPlan = await planAgentAction('2026-11 masher salary disburse koro', 'PLANNER', 'PLANNER');
+    expect(blockedPlan.handled).toBe(true);
+    expect(blockedPlan.pendingAction).toBeUndefined();
+    expect(blockedPlan.response?.answer).toContain('RBAC Blocked');
+
+    // Authorized ACCOUNTANT gets confirmation preview for voucher posting
+    const voucherPlan = await planAgentAction('DESCO utility bill 15000 taka payment voucher post koro', 'ACCOUNTS', 'ACCOUNTANT');
+    expect(voucherPlan.handled).toBe(true);
+    expect(voucherPlan.pendingAction?.actionType).toBe('POST_VOUCHER');
+  });
+
+  test('15. Automation Watchdog Scan checks enabled rules and generates live alerts', async () => {
+    const scan = await runEnabledAutomations();
+    expect(scan.rulesChecked).toBeGreaterThanOrEqual(5);
+    expect(scan.alerts.length).toBeGreaterThan(0);
+  });
+
+  test('16. Continuous conversation: small-talk, help guide, and multi-turn slot filling work seamlessly', async () => {
+    const reply1 = await answerFromErpDatabase('Alhamdulillah valo achi');
+    expect(reply1.outOfScope).toBeFalsy();
+    expect(reply1.answer).toContain('Alhamdulillah');
+
+    const reply2 = await answerFromErpDatabase('ki ki korte paro? kisui bujtasi na');
+    expect(reply2.outOfScope).toBeFalsy();
+    expect(reply2.answer).toContain('Data Jante');
+    expect(reply2.answer).toContain('Kaj Kore Dite');
+
+    // Multi-turn partial command: "Notun buyer add koro" -> asks details -> user provides details -> confirm card!
+    const step1 = await planAgentAction('Notun buyer add koro', 'SUPERADMIN', 'SUPERADMIN');
+    expect(step1.handled).toBe(true);
+    expect(step1.pendingAction).toBeUndefined();
+    expect(step1.response?.context?.awaitingSlot?.actionType).toBe('CREATE_BUYER');
+
+    const step2 = await planAgentAction('H&M Sweden, orders@hm.com', 'SUPERADMIN', 'SUPERADMIN', step1.response?.context);
+    expect(step2.handled).toBe(true);
+    expect(step2.pendingAction?.actionType).toBe('CREATE_BUYER');
+    expect(step2.pendingAction?.fields.some((f) => f.value.includes('orders@hm.com'))).toBe(true);
+  });
+
+  test('17. Handles "amar buyer ghula dekhao", Bengali ASR variants, frustration phrase, slot escape, and buyer message reply', async () => {
+    const banglishBuyers = await answerFromErpDatabase('amar buyer ghula dekhao');
+    expect(banglishBuyers.outOfScope).toBeFalsy();
+    expect(banglishBuyers.answer).toContain('4 ta Buyer');
+
+    const bnBuyers = await answerFromErpDatabase('আমার বাইয়ার গুলো দেখাও');
+    expect(bnBuyers.outOfScope).toBeFalsy();
+    expect(bnBuyers.answer).toContain('4 ta Buyer');
+
+    const frustration = await answerFromErpDatabase('আরে ভাই আমার কথা একটু বোঝেন');
+    expect(frustration.outOfScope).toBeFalsy();
+    expect(frustration.answer).toContain('Data Jante');
+
+    // Escape hatch: even if awaitingSlot was active, asking "amar buyer ghula dekhao" escapes cleanly!
+    const inSlot = await planAgentAction('Notun buyer add koro', 'MERCHANDISER', 'MERCHANDISER');
+    const escaped = await planAgentAction('amar buyer ghula dekhao', 'MERCHANDISER', 'MERCHANDISER', inSlot.response?.context);
+    expect(escaped.handled).toBe(false);
+
+    // Buyer message / email reply command
+    const msgPlan = await planAgentAction('AURORA ke order update message pathao', 'MERCHANDISER', 'MERCHANDISER');
+    expect(msgPlan.handled).toBe(true);
+    expect(msgPlan.pendingAction?.actionType).toBe('SEND_BUYER_MESSAGE');
+    expect(msgPlan.pendingAction?.fields.some((f) => f.value.includes('purchasing@aurora.fr'))).toBe(true);
   });
 });

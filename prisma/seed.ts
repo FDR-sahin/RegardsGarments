@@ -477,6 +477,195 @@ async function main() {
     });
   }
 
+  // 15. Accounting Chart of Accounts, Vouchers & Export L/C
+  const accountHeads = [
+    { code: '1001', name: 'Petty Cash (Factory Floor)', accountType: 'Asset', subGroup: 'Cash & Bank', openingBalance: 250000 },
+    { code: '1002', name: 'DBBL Corporate Bank A/C', accountType: 'Asset', subGroup: 'Cash & Bank', openingBalance: 4850000 },
+    { code: '1101', name: 'Buyer Export Receivable (L/C)', accountType: 'Asset', subGroup: 'Receivable', openingBalance: 1200000 },
+    { code: '2001', name: 'Fabric & Trims Supplier Payable', accountType: 'Liability', subGroup: 'Payable', openingBalance: 650000 },
+    { code: '2002', name: 'Accrued Salary & Wages Payable', accountType: 'Liability', subGroup: 'Payable', openingBalance: 0 },
+    { code: '4001', name: 'Garments Export Sales (FOB)', accountType: 'Income', subGroup: 'Export Revenue', openingBalance: 0 },
+    { code: '5001', name: 'Yarn, Fabric & Dyeing Cost (COGS)', accountType: 'Expense', subGroup: 'COGS - Fabric & Trims', openingBalance: 0 },
+    { code: '5002', name: 'Trims & Accessories Cost (COGS)', accountType: 'Expense', subGroup: 'COGS - Fabric & Trims', openingBalance: 0 },
+    { code: '5101', name: 'Factory Salaries, Wages & OT', accountType: 'Expense', subGroup: 'Payroll & Wages', openingBalance: 0 },
+    { code: '5201', name: 'Factory Electricity, Gas & Boiler', accountType: 'Expense', subGroup: 'Factory Overhead', openingBalance: 0 },
+  ];
+
+  for (const acc of accountHeads) {
+    await prisma.accountHead.upsert({
+      where: { code: acc.code },
+      update: {},
+      create: acc,
+    });
+  }
+
+  if ((await prisma.accountingVoucher.count()) === 0) {
+    const accSales = await prisma.accountHead.findUnique({ where: { code: '4001' } });
+    const accFabric = await prisma.accountHead.findUnique({ where: { code: '5001' } });
+    const accUtility = await prisma.accountHead.findUnique({ where: { code: '5201' } });
+    if (accSales && accFabric && accUtility) {
+      await prisma.accountingVoucher.createMany({
+        data: [
+          {
+            voucherNo: 'RV-2026-0001',
+            voucherType: 'Receipt',
+            voucherDate: new Date('2026-11-20T10:00:00Z'),
+            accountId: accSales.id,
+            contraAccount: 'DBBL Corporate Bank A/C',
+            partyType: 'Buyer',
+            partyName: 'AURORA TEXTILES',
+            referenceNo: 'LC-AU-2026-881',
+            amount: 3450000,
+            drCr: 'Credit',
+            narration: 'Advance L/C export realization against PO-2026-00412 (40%)',
+            status: 'Posted',
+          },
+          {
+            voucherNo: 'PV-2026-0001',
+            voucherType: 'Payment',
+            voucherDate: new Date('2026-11-22T14:30:00Z'),
+            accountId: accFabric.id,
+            contraAccount: 'DBBL Corporate Bank A/C',
+            partyType: 'Supplier',
+            partyName: 'Square Knit & Dyeing Ltd.',
+            referenceNo: 'PO-2026-00412',
+            amount: 1420000,
+            drCr: 'Debit',
+            narration: 'Single Jersey 160 GSM grey & dyeing bill payment',
+            status: 'Posted',
+          },
+          {
+            voucherNo: 'PV-2026-0002',
+            voucherType: 'Payment',
+            voucherDate: new Date('2026-11-25T11:15:00Z'),
+            accountId: accUtility.id,
+            contraAccount: 'Petty Cash (Factory Floor)',
+            partyType: 'Utility',
+            partyName: 'DESCO & Titas Gas',
+            referenceNo: 'UTIL-NOV-26',
+            amount: 185000,
+            drCr: 'Debit',
+            narration: 'November factory power & boiler gas utility settlement',
+            status: 'Posted',
+          },
+        ],
+      });
+    }
+  }
+
+  if ((await prisma.exportLcInvoice.count()) === 0) {
+    await prisma.exportLcInvoice.create({
+      data: {
+        lcNo: 'LC-AU-2026-881',
+        invoiceNo: 'EXP-INV-2026-0412',
+        buyerName: 'AURORA TEXTILES',
+        poNo: 'PO-2026-00412',
+        lcValue: 86250,
+        realizedAmount: 34500,
+        issueDate: new Date('2026-11-05T00:00:00Z'),
+        maturityDate: new Date('2026-12-25T00:00:00Z'),
+        bankName: 'Dutch-Bangla Bank PLC',
+        status: 'Partial',
+      },
+    });
+  }
+
+  // 16. Monthly Payroll Run Seed (2026-11)
+  if ((await prisma.payrollRun.count()) === 0) {
+    for (const emp of allEmps) {
+      const gross = emp.grossSalary;
+      const medicalAllow = 750;
+      const conveyanceAllow = 450;
+      const foodAllow = 1250;
+      const basicSalary = Math.round((gross - (medicalAllow + conveyanceAllow + foodAllow)) / 1.5);
+      const houseRent = Math.round(basicSalary * 0.5);
+      const isLate = emp.empCode === 'EMP-00102';
+      const isAbsent = emp.empCode === 'EMP-00108';
+      const otHours = isLate ? 2.5 : emp.empCode === 'EMP-00101' ? 1.5 : 0;
+      const otAmount = Math.round((basicSalary / 208) * 2 * otHours);
+      const absentDays = isAbsent ? 1 : 0;
+      const lateDays = isLate ? 1 : 0;
+      const absentDeduction = Math.round((basicSalary / 30) * absentDays);
+      const attendanceBonus = absentDays === 0 && lateDays === 0 ? 1000 : 0;
+      const netPayable = gross + otAmount + attendanceBonus - absentDeduction;
+
+      await prisma.payrollRun.create({
+        data: {
+          monthKey: '2026-11',
+          empId: emp.id,
+          empCode: emp.empCode,
+          empName: emp.empName,
+          department: emp.department,
+          designation: emp.designation,
+          grossSalary: gross,
+          basicSalary,
+          houseRent,
+          medicalAllow,
+          conveyanceAllow,
+          foodAllow,
+          presentDays: 26 - absentDays,
+          absentDays,
+          lateDays,
+          otHours,
+          otAmount,
+          attendanceBonus,
+          absentDeduction,
+          advanceDeduction: 0,
+          netPayable,
+          payMode: emp.payMode,
+          status: 'Generated',
+        },
+      });
+    }
+  }
+
+  // 17. AI Agent Automation Rules
+  const automationRules = [
+    {
+      code: 'AUTO_MORNING_BRIEFING',
+      name: 'Daily Morning Executive Briefing',
+      description: 'Greets logged-in users with pending leave approvals, L/C dues, active POs, and cash balance.',
+      triggerType: 'DailyBriefing',
+      isEnabled: true,
+    },
+    {
+      code: 'AUTO_SHIPMENT_WATCHDOG',
+      name: 'PO Shipment & Delivery Watchdog',
+      description: 'Monitors Purchase Orders with upcoming or overdue shipment deadlines within 7 days.',
+      triggerType: 'Schedule',
+      isEnabled: true,
+    },
+    {
+      code: 'AUTO_LC_MATURITY_ALERT',
+      name: 'Export L/C Maturity & Receivable Alert',
+      description: 'Flags unrealized Export L/Cs nearing bank maturity date so finance can follow up.',
+      triggerType: 'Schedule',
+      isEnabled: true,
+    },
+    {
+      code: 'AUTO_ABSENT_LEAVE_MONITOR',
+      name: 'Attendance Absent & Leave Queue Monitor',
+      description: 'Tracks absent employees, overtime spikes, and pending multi-tier leave approvals.',
+      triggerType: 'Event',
+      isEnabled: true,
+    },
+    {
+      code: 'AUTO_PAYROLL_ACCOUNTING_SYNC',
+      name: 'Payroll & L/C Auto-Voucher Sync',
+      description: 'Automatically posts Accounting Payment/Receipt vouchers whenever salary runs or L/Cs settle.',
+      triggerType: 'Event',
+      isEnabled: true,
+    },
+  ];
+
+  for (const rule of automationRules) {
+    await prisma.automationRule.upsert({
+      where: { code: rule.code },
+      update: {},
+      create: rule,
+    });
+  }
+
   console.log('Seed completed successfully across all ERP & HRMS tables.');
 }
 

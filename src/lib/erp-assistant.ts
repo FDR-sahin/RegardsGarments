@@ -49,7 +49,10 @@ export type ErpTopic =
   | 'leave'
   | 'manpower'
   | 'settings'
+  | 'accounting'
   | 'overview';
+
+import type { AwaitingSlotState, PendingAgentAction } from '@/lib/erp-agent-actions';
 
 export interface ErpChatContext {
   topic: ErpTopic;
@@ -57,6 +60,7 @@ export interface ErpChatContext {
   entityIds?: string[];
   entityLabel?: string;
   filters?: Record<string, string>;
+  awaitingSlot?: AwaitingSlotState;
 }
 
 export interface ErpChatHistoryItem {
@@ -71,6 +75,7 @@ export interface ErpChatResponse {
   rows?: ErpChatRow[];
   links?: ErpChatLink[];
   suggestions?: string[];
+  pendingAction?: PendingAgentAction;
   context?: ErpChatContext;
   outOfScope?: boolean;
   timestamp: string;
@@ -185,6 +190,10 @@ async function loadErpSnapshot() {
     serialFormats,
     cuttingLimits,
     setBreakdowns,
+    accountHeads,
+    vouchers,
+    exportLcs,
+    payrollRuns,
   ] = await Promise.all([
     prisma.buyer.findMany({
       include: { _count: { select: { styles: true, purchaseOrders: true } } },
@@ -245,6 +254,10 @@ async function loadErpSnapshot() {
     prisma.jobSerialFormat.findMany(),
     prisma.cuttingLimitSet.findMany(),
     prisma.styleSetBreakdown.findMany({ include: { parentStyle: true } }),
+    prisma.accountHead.findMany({ include: { vouchers: true }, orderBy: { code: 'asc' } }),
+    prisma.accountingVoucher.findMany({ include: { account: true }, orderBy: { voucherDate: 'desc' } }),
+    prisma.exportLcInvoice.findMany({ orderBy: { createdAt: 'desc' } }),
+    prisma.payrollRun.findMany({ orderBy: [{ monthKey: 'desc' }, { empCode: 'asc' }] }),
   ]);
 
   return {
@@ -271,6 +284,10 @@ async function loadErpSnapshot() {
     serialFormats,
     cuttingLimits,
     setBreakdowns,
+    accountHeads,
+    vouchers,
+    exportLcs,
+    payrollRuns,
   };
 }
 
@@ -1697,12 +1714,83 @@ export async function answerFromErpDatabase(
     }
   }
 
-  // 4. Greeting Only
+  // 4. Greeting, Small-Talk & Conversational Continuity (so conversation never hits a dead end!)
+  const isWellBeingReply =
+    /\b(alhamdulillah|valo achi|bhalo achi|valo|bhalo|fine|good|great|doing well|kemon acho|kemon achen|ki khobor)\b/i.test(
+      rawLower
+    ) && parsed.domains.length === 0;
+
+  const isCapabilityHelp =
+    /\b(ki ki korte paro|ki korte paro|kivabe bolbo|ki bolbo|bujtasi na|bujhtesi na|bujhlam na|kisui bujtasi na|how to talk|what can you do|example|commands?|guide|bujhen|bojhen|bujho|abol tabol|vul answer)\b/i.test(
+      `${rawLower} ${parsed.normalized}`
+    );
+
+  const isAckOrContinue =
+    /^(ok|okay|achcha|accha|thik ase|thk ase|hmm+|ji|ha+|hae|thanks?|thank you|dhonnobad|tarpor|ar ki|next|continue|bolun|bolo)\b/i.test(
+      rawLower
+    ) && parsed.domains.length === 0;
+
+  if (isCapabilityHelp) {
+    return {
+      answer:
+        `Khub sohoj! Apni amake **2 vabe** kotha bolte paren (Banglish, Bangla ba English-e):\n` +
+        `1️⃣ **Data Jante (Ask)**: *"Buyer der name o gmail dao"*, *"Ajke koyta order?"*, *"Ke absent?"*, *"Accounting summary"*, *"Monthly salary sheet"*\n` +
+        `2️⃣ **Kaj Kore Dite (Do Task)**: *"Notun buyer add koro"*, *"Notun PO entry koro"*, *"Pending leave approve koro"*, *"Voucher post koro"*, *"Automation scan chalaw"*\n` +
+        `Nicher jekono button click kore try korun, ba nije likhun:`,
+      sources: ['AiAgentGuide'],
+      suggestions: [
+        'Buyer der name o gmail dao',
+        'Accounting summary dekhaw',
+        'Pending leave approve kore dao',
+        'Notun buyer add koro',
+      ],
+      context: lastContext || { topic: 'overview' },
+      timestamp,
+    };
+  }
+
+  if (isWellBeingReply) {
+    const pendingLeavesCount = db.leaves.filter((l) => l.status === 'Pending').length;
+    return {
+      answer:
+        `Alhamdulillah, ami-o khub valo achi! 😊\n` +
+        `Ekhon amader ERP-te **${db.pos.length} ta PO**, **${db.buyers.length} ta Buyer**, ebong **${pendingLeavesCount} ta Pending Leave** ache. ` +
+        `Apni ki ajker report dekhte chan, naki kono kaj (jemon Leave Approve, PO Entry, ba Voucher Post) kore dibo?`,
+      sources: ['LiveERP'],
+      suggestions: [
+        'Ki ki korte paro?',
+        'ERP overview dekhaw',
+        'Pending leave approve kore dao',
+        'Buyer der name o gmail dao',
+      ],
+      context: lastContext || { topic: 'overview' },
+      timestamp,
+    };
+  }
+
+  if (isAckOrContinue) {
+    return {
+      answer:
+        `Ji bolun, ami shunchi! 😊 Ar kono data dekhte chan (Buyer, Order, Accounting, Attendance, Salary) naki notun kono kaj entry kore dibo?`,
+      sources: ['LiveERP'],
+      suggestions: [
+        'Automation scan chalaw',
+        'Notun PO entry koro',
+        'Voucher post koro',
+        'Ki ki korte paro?',
+      ],
+      context: lastContext || { topic: 'overview' },
+      timestamp,
+    };
+  }
+
   if (parsed.isGreeting && parsed.domains.length === 0) {
     return {
-      answer: `Assalamu Alaikum! Ami **RegardsGarmentsERP AI**. Apni Banglish, Bangla ba English-e Buyer, Supplier, Order, Sale, Style/BOM, Production, Attendance, Leave, Salary ba Manpower niye jekono proshno korte paren.`,
+      answer:
+        `Assalamu Alaikum! Ami **RegardsGarmentsERP AI Agent** — kemon achen? Apni amar sathe Banglish, Bangla ba English-e kotha bolte paren. ` +
+        `Data dekhar jonno prosno korun othoba direct kaj din (jemon *"Notun buyer add koro"* ba *"Voucher post koro"*).`,
       sources: [],
-      suggestions: ['Buyer der name o gmail dao', 'Ajke koyta order asse?', 'Koto jon employee ase?'],
+      suggestions: ['Alhamdulillah valo achi', 'Ki ki korte paro?', 'Buyer der name o gmail dao'],
       timestamp,
     };
   }
@@ -1813,6 +1901,78 @@ export async function answerFromErpDatabase(
       case 'cuttingLimit':
       case 'jobSerialFormat':
         return formatCatalogOrSettingsAnswer(db, primaryDomain, timestamp);
+      case 'accounting':
+      case 'vouchers':
+      case 'exportLc': {
+        const cashOpen = db.accountHeads
+          .filter((a) => a.subGroup === 'Cash & Bank')
+          .reduce((s, a) => s + a.openingBalance, 0);
+        const incomeBdt = db.vouchers
+          .filter((v) => v.account.accountType === 'Income')
+          .reduce((s, v) => s + v.amount, 0);
+        const expenseBdt = db.vouchers
+          .filter((v) => v.account.accountType === 'Expense')
+          .reduce((s, v) => s + v.amount, 0);
+        const lcTotal = db.exportLcs.reduce((s, l) => s + l.lcValue, 0);
+        const lcRealized = db.exportLcs.reduce((s, l) => s + l.realizedAmount, 0);
+
+        if (primaryDomain === 'exportLc') {
+          return {
+            answer: `Export L/C Summary (**${db.exportLcs.length} ta L/C**): Total **$${lcTotal.toLocaleString()}**, Realized **$${lcRealized.toLocaleString()}**, Pending Receivable **$${Math.max(0, lcTotal - lcRealized).toLocaleString()}**.`,
+            sources: ['ExportLcInvoice'],
+            rows: db.exportLcs.map((l) => ({
+              title: `${l.lcNo} — ${l.buyerName}`,
+              subtitle: `Invoice: ${l.invoiceNo} | PO: ${l.poNo} | Realized $${l.realizedAmount.toLocaleString()} / $${l.lcValue.toLocaleString()}`,
+              badge: l.status,
+            })),
+            links: [{ label: 'Export L/C & Receivables', href: '/accounting/receivables-payables' }],
+            context: { topic: 'accounting' },
+            timestamp,
+          };
+        }
+
+        return {
+          answer: `Accounting Summary: Cash & Bank **৳${(cashOpen + incomeBdt - expenseBdt).toLocaleString()}**, Income **৳${incomeBdt.toLocaleString()}**, Expenses **৳${expenseBdt.toLocaleString()}**, Posted Vouchers **${db.vouchers.length} ta**, Account Heads **${db.accountHeads.length} ta**.`,
+          sources: ['AccountHead', 'AccountingVoucher', 'ExportLcInvoice'],
+          metrics: [
+            { label: 'Cash & Bank', value: `৳${(cashOpen + incomeBdt - expenseBdt).toLocaleString()}`, tone: 'blue' },
+            { label: 'Income', value: `৳${incomeBdt.toLocaleString()}`, tone: 'emerald' },
+            { label: 'Expenses', value: `৳${expenseBdt.toLocaleString()}`, tone: 'rose' },
+            { label: 'Vouchers', value: String(db.vouchers.length), tone: 'slate' },
+          ],
+          rows: db.vouchers.slice(0, 5).map((v) => ({
+            title: `${v.voucherNo} (${v.voucherType}) — ${v.account.name}`,
+            subtitle: `${v.partyName || '-'} | ${v.narration}`,
+            badge: `৳${v.amount.toLocaleString()}`,
+          })),
+          links: [
+            { label: 'Accounting Center', href: '/accounting/overview' },
+            { label: 'Vouchers', href: '/accounting/vouchers' },
+          ],
+          context: { topic: 'accounting' },
+          timestamp,
+        };
+      }
+      case 'salarySheet': {
+        const latestMonth = db.payrollRuns[0]?.monthKey;
+        const latestRuns = latestMonth ? db.payrollRuns.filter((r) => r.monthKey === latestMonth) : [];
+        const totalNet = latestRuns.reduce((s, r) => s + r.netPayable, 0);
+        return {
+          answer:
+            latestRuns.length === 0
+              ? 'Database-e ekhono kono Monthly Salary Sheet generate kora hoyni.'
+              : `Salary Sheet (**${latestMonth}**): **${latestRuns.length} jon Employee**, Total Net Payable **৳${totalNet.toLocaleString()}**.`,
+          sources: ['PayrollRun'],
+          rows: latestRuns.map((r) => ({
+            title: `${r.empName} (${r.empCode})`,
+            subtitle: `Gross: ৳${r.grossSalary.toLocaleString()} | OT: ৳${r.otAmount.toLocaleString()} | Bonus: ৳${r.attendanceBonus.toLocaleString()} | Net: ৳${r.netPayable.toLocaleString()}`,
+            badge: r.status,
+          })),
+          links: [{ label: 'Salary Sheet & Payslips', href: '/payroll/salary-sheet' }],
+          context: { topic: 'employees' },
+          timestamp,
+        };
+      }
       case 'overview':
         return formatOverviewAnswer(db, timestamp);
     }

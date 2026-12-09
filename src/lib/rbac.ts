@@ -1,6 +1,6 @@
 // Role-Based Access Control (RBAC) System Configuration
 
-export type AppRole = 'SUPERADMIN' | 'MERCHANDISER' | 'PLANNER' | 'PRODUCTION' | 'HR_ADMIN';
+export type AppRole = 'SUPERADMIN' | 'MERCHANDISER' | 'PLANNER' | 'PRODUCTION' | 'HR_ADMIN' | 'ACCOUNTANT';
 
 export interface RoleDefinition {
   id: string;
@@ -84,6 +84,8 @@ export const INITIAL_ROLES: RoleDefinition[] = [
     color: 'bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-900',
     allowedPaths: [
       '/dashboard',
+      '/hr/overview',
+      '/payroll/salary-sheet',
       '/payroll/manpower-budget',
       '/payroll/manpower-requisition',
       '/payroll/attendance-details',
@@ -95,6 +97,24 @@ export const INITIAL_ROLES: RoleDefinition[] = [
       '/payroll/master-config',
       '/payroll/reports',
       '/settings/approval-groups',
+    ],
+  },
+  {
+    id: 'role-accountant',
+    name: 'Finance & Accounts Manager',
+    code: 'ACCOUNTANT',
+    description: 'General ledger, vouchers, export L/C realization, payables, and payroll disbursement.',
+    color: 'bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-900',
+    allowedPaths: [
+      '/dashboard',
+      '/accounting/overview',
+      '/accounting/vouchers',
+      '/accounting/chart-of-accounts',
+      '/accounting/receivables-payables',
+      '/payroll/salary-sheet',
+      '/merchandising/purchase-orders',
+      '/merchandising/work-orders',
+      '/merchandising/costing',
     ],
   },
 ];
@@ -143,11 +163,18 @@ export const PRESET_USERS: Record<string, UserSession> = {
     roleName: 'HR & Payroll Controller',
     factory: 'Regards Fashion Ltd.',
   },
+  ACCOUNTS: {
+    username: 'ACCOUNTS',
+    name: 'FARHANA RAHMAN',
+    role: 'ACCOUNTANT',
+    roleName: 'Finance & Accounts Manager',
+    factory: 'Regards Fashion Ltd.',
+  },
 };
 
 export function isPathAllowedForRole(path: string, roleCode: AppRole, customRoles?: RoleDefinition[]): boolean {
   if (roleCode === 'SUPERADMIN') return true;
-  if (path === '/dashboard' || path === '/login') return true;
+  if (path === '/dashboard' || path === '/login' || path === '/settings/automations') return true;
 
   const roles = customRoles || INITIAL_ROLES;
   const role = roles.find((r) => r.code === roleCode);

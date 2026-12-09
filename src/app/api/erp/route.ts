@@ -107,6 +107,32 @@ export async function GET(req: NextRequest) {
         });
         return NextResponse.json({ data: targets });
       }
+      case 'accounts': {
+        const accounts = await prisma.accountHead.findMany({
+          include: { vouchers: true },
+          orderBy: { code: 'asc' },
+        });
+        return NextResponse.json({ data: accounts });
+      }
+      case 'vouchers': {
+        const vouchers = await prisma.accountingVoucher.findMany({
+          include: { account: true },
+          orderBy: { voucherDate: 'desc' },
+        });
+        return NextResponse.json({ data: vouchers });
+      }
+      case 'exportLcs': {
+        const lcs = await prisma.exportLcInvoice.findMany({
+          orderBy: { createdAt: 'desc' },
+        });
+        return NextResponse.json({ data: lcs });
+      }
+      case 'payrollRuns': {
+        const runs = await prisma.payrollRun.findMany({
+          orderBy: [{ monthKey: 'desc' }, { empCode: 'asc' }],
+        });
+        return NextResponse.json({ data: runs });
+      }
       default:
         return NextResponse.json({ error: 'Unknown entity' }, { status: 400 });
     }
@@ -445,6 +471,200 @@ export async function POST(req: NextRequest) {
           include: { allocations: true, hourlyOutputs: true },
         });
         return NextResponse.json({ data: target });
+      }
+
+      case 'account': {
+        const account = await prisma.accountHead.create({
+          data: {
+            code: String(data.code).trim(),
+            name: String(data.name).trim(),
+            accountType: String(data.accountType || 'Expense'),
+            subGroup: String(data.subGroup || 'Factory Overhead'),
+            openingBalance: Number(data.openingBalance || 0),
+          },
+          include: { vouchers: true },
+        });
+        return NextResponse.json({ data: account });
+      }
+
+      case 'voucher': {
+        const vType = String(data.voucherType || 'Payment');
+        const prefix = vType === 'Receipt' ? 'RV' : vType === 'Journal' ? 'JV' : vType === 'Contra' ? 'CV' : 'PV';
+        const count = await prisma.accountingVoucher.count();
+        const voucherNo = `${prefix}-2026-${String(count + 1).padStart(4, '0')}`;
+        const voucher = await prisma.accountingVoucher.create({
+          data: {
+            voucherNo,
+            voucherType: vType,
+            voucherDate: data.voucherDate ? new Date(data.voucherDate) : new Date(),
+            accountId: String(data.accountId),
+            contraAccount: String(data.contraAccount || 'DBBL Corporate Bank A/C'),
+            partyType: data.partyType || null,
+            partyName: data.partyName || null,
+            referenceNo: data.referenceNo || null,
+            amount: Number(data.amount || 0),
+            drCr: data.drCr || (vType === 'Receipt' ? 'Credit' : 'Debit'),
+            narration: String(data.narration || 'ERP voucher entry'),
+            status: 'Posted',
+          },
+          include: { account: true },
+        });
+        return NextResponse.json({ data: voucher });
+      }
+
+      case 'exportLc': {
+        const lc = await prisma.exportLcInvoice.create({
+          data: {
+            lcNo: String(data.lcNo).trim(),
+            invoiceNo: String(data.invoiceNo).trim(),
+            buyerName: String(data.buyerName).trim(),
+            poNo: String(data.poNo).trim(),
+            lcValue: Number(data.lcValue || 0),
+            realizedAmount: Number(data.realizedAmount || 0),
+            issueDate: data.issueDate ? new Date(data.issueDate) : new Date(),
+            maturityDate: data.maturityDate ? new Date(data.maturityDate) : new Date(),
+            bankName: String(data.bankName || 'Dutch-Bangla Bank PLC'),
+            status: Number(data.realizedAmount || 0) >= Number(data.lcValue || 0) ? 'Realized' : Number(data.realizedAmount || 0) > 0 ? 'Partial' : 'Open',
+          },
+        });
+        return NextResponse.json({ data: lc });
+      }
+
+      case 'realizeLc': {
+        const existing = await prisma.exportLcInvoice.findUnique({ where: { id: String(data.id) } });
+        if (!existing) return NextResponse.json({ error: 'L/C not found' }, { status: 404 });
+        const addUsd = Number(data.amountUsd || 0);
+        const nextRealized = Math.min(existing.lcValue, existing.realizedAmount + addUsd);
+        const nextStatus = nextRealized >= existing.lcValue ? 'Realized' : 'Partial';
+        const updatedLc = await prisma.exportLcInvoice.update({
+          where: { id: existing.id },
+          data: { realizedAmount: nextRealized, status: nextStatus },
+        });
+        const salesHead = await prisma.accountHead.findUnique({ where: { code: '4001' } });
+        if (salesHead && addUsd > 0) {
+          const count = await prisma.accountingVoucher.count();
+          await prisma.accountingVoucher.create({
+            data: {
+              voucherNo: `RV-2026-${String(count + 1).padStart(4, '0')}`,
+              voucherType: 'Receipt',
+              accountId: salesHead.id,
+              contraAccount: 'DBBL Corporate Bank A/C',
+              partyType: 'Buyer',
+              partyName: existing.buyerName,
+              referenceNo: existing.lcNo,
+              amount: Math.round(addUsd * 120), // USD to BDT equivalent at 120 BDT/USD
+              drCr: 'Credit',
+              narration: `Export L/C realization $${addUsd.toLocaleString()} (${existing.invoiceNo})`,
+              status: 'Posted',
+            },
+          });
+        }
+        return NextResponse.json({ data: updatedLc });
+      }
+
+      case 'generatePayrollRun': {
+        const monthKey = String(data.monthKey || '2026-12');
+        const [emps, atts] = await Promise.all([
+          prisma.employeePayroll.findMany({ where: { status: 'Active' } }),
+          prisma.attendanceRecord.findMany(),
+        ]);
+
+        const createdRuns = [];
+        for (const emp of emps) {
+          const empAtts = atts.filter((a) => a.empId === emp.id);
+          const absentDays = empAtts.filter((a) => a.status === 'A').length;
+          const lateDays = empAtts.filter((a) => a.status === 'L' || a.lateMinutes > 0).length;
+          const otHours = empAtts.reduce((s, a) => s + a.overtimeHours, 0);
+          const gross = emp.grossSalary;
+          const medicalAllow = 750;
+          const conveyanceAllow = 450;
+          const foodAllow = 1250;
+          const basicSalary = Math.max(4000, Math.round((gross - (medicalAllow + conveyanceAllow + foodAllow)) / 1.5));
+          const houseRent = Math.round(basicSalary * 0.5);
+          const otAmount = Math.round((basicSalary / 208) * 2 * otHours);
+          const absentDeduction = Math.round((basicSalary / 30) * absentDays);
+          const attendanceBonus = absentDays === 0 && lateDays === 0 ? 1000 : 0;
+          const netPayable = Math.max(0, gross + otAmount + attendanceBonus - absentDeduction);
+
+          const run = await prisma.payrollRun.upsert({
+            where: { monthKey_empCode: { monthKey, empCode: emp.empCode } },
+            update: {
+              grossSalary: gross,
+              basicSalary,
+              houseRent,
+              presentDays: Math.max(0, 26 - absentDays),
+              absentDays,
+              lateDays,
+              otHours,
+              otAmount,
+              attendanceBonus,
+              absentDeduction,
+              netPayable,
+              payMode: emp.payMode,
+            },
+            create: {
+              monthKey,
+              empId: emp.id,
+              empCode: emp.empCode,
+              empName: emp.empName,
+              department: emp.department,
+              designation: emp.designation,
+              grossSalary: gross,
+              basicSalary,
+              houseRent,
+              medicalAllow,
+              conveyanceAllow,
+              foodAllow,
+              presentDays: Math.max(0, 26 - absentDays),
+              absentDays,
+              lateDays,
+              otHours,
+              otAmount,
+              attendanceBonus,
+              absentDeduction,
+              advanceDeduction: 0,
+              netPayable,
+              payMode: emp.payMode,
+              status: 'Generated',
+            },
+          });
+          createdRuns.push(run);
+        }
+        return NextResponse.json({ data: createdRuns });
+      }
+
+      case 'payPayrollRun': {
+        const monthKey = String(data.monthKey);
+        const runs = await prisma.payrollRun.findMany({ where: { monthKey } });
+        if (runs.length === 0) {
+          return NextResponse.json({ error: 'No salary sheet found for this month' }, { status: 400 });
+        }
+        await prisma.payrollRun.updateMany({
+          where: { monthKey },
+          data: { status: 'Paid' },
+        });
+        const totalNet = runs.reduce((s, r) => s + r.netPayable, 0);
+        const salaryHead = await prisma.accountHead.findUnique({ where: { code: '5101' } });
+        if (salaryHead && totalNet > 0) {
+          const count = await prisma.accountingVoucher.count();
+          await prisma.accountingVoucher.create({
+            data: {
+              voucherNo: `PV-2026-${String(count + 1).padStart(4, '0')}`,
+              voucherType: 'Payment',
+              accountId: salaryHead.id,
+              contraAccount: 'DBBL Corporate Bank A/C',
+              partyType: 'Employee',
+              partyName: `Factory Staff & Workers (${runs.length} Emp)`,
+              referenceNo: `PAYROLL-${monthKey}`,
+              amount: totalNet,
+              drCr: 'Debit',
+              narration: `Monthly salary disbursement for ${monthKey} (${runs.length} employees)`,
+              status: 'Posted',
+            },
+          });
+        }
+        const updated = await prisma.payrollRun.findMany({ where: { monthKey }, orderBy: { empCode: 'asc' } });
+        return NextResponse.json({ data: updated });
       }
 
       default:

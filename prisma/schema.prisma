@@ -442,3 +442,110 @@ model ApprovalGroupMember {
   userRole     String
 }
 
+// 10. Accounting & Finance Department
+model AccountHead {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  accountType    String   // Asset, Liability, Equity, Income, Expense
+  subGroup       String   // Cash & Bank, Receivable, Payable, Export Revenue, COGS - Fabric & Trims, Payroll & Wages, Factory Overhead
+  openingBalance Float    @default(0.0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  vouchers       AccountingVoucher[]
+}
+
+model AccountingVoucher {
+  id            String      @id @default(uuid())
+  voucherNo     String      @unique
+  voucherType   String      // Payment, Receipt, Journal, Contra
+  voucherDate   DateTime    @default(now())
+  accountId     String
+  account       AccountHead @relation(fields: [accountId], references: [id])
+  contraAccount String      @default("DBBL Corporate Bank")
+  partyType     String?     // Buyer, Supplier, Employee, Utility
+  partyName     String?
+  referenceNo   String?     // PO No, WO No, LC No, Month Key
+  amount        Float
+  drCr          String      // Debit, Credit
+  narration     String
+  status        String      @default("Posted") // Draft, Posted
+  createdAt     DateTime    @default(now())
+}
+
+model ExportLcInvoice {
+  id             String   @id @default(uuid())
+  lcNo           String   @unique
+  invoiceNo      String   @unique
+  buyerName      String
+  poNo           String
+  lcValue        Float
+  realizedAmount Float    @default(0.0)
+  issueDate      DateTime @default(now())
+  maturityDate   DateTime
+  bankName       String   @default("Dutch-Bangla Bank PLC")
+  status         String   @default("Open") // Open, Partial, Realized
+  createdAt      DateTime @default(now())
+}
+
+// 11. Monthly HR Payroll Run & Payslips
+model PayrollRun {
+  id               String   @id @default(uuid())
+  monthKey         String   // e.g. 2026-11
+  empId            String
+  empCode          String
+  empName          String
+  department       String
+  designation      String
+  grossSalary      Float
+  basicSalary      Float
+  houseRent        Float
+  medicalAllow     Float
+  conveyanceAllow  Float
+  foodAllow        Float
+  presentDays      Int      @default(26)
+  absentDays       Int      @default(0)
+  lateDays         Int      @default(0)
+  otHours          Float    @default(0.0)
+  otAmount         Float    @default(0.0)
+  attendanceBonus  Float    @default(0.0)
+  absentDeduction  Float    @default(0.0)
+  advanceDeduction Float    @default(0.0)
+  netPayable       Float
+  payMode          String   @default("Bank")
+  status           String   @default("Generated") // Generated, Approved, Paid
+  createdAt        DateTime @default(now())
+
+  @@unique([monthKey, empCode])
+}
+
+// 12. AI Agent Security Audit Trail & Factory Automation Rules
+model AiAuditLog {
+  id            String   @id @default(uuid())
+  actorUsername String
+  actorRole     String
+  actionType    String   // APPROVE_LEAVE, CREATE_PO, POST_VOUCHER, PAY_SALARY, etc.
+  targetEntity  String
+  targetRef     String?
+  summary       String
+  payloadJson   String
+  status        String   @default("Executed") // Executed, Blocked, Failed
+  createdAt     DateTime @default(now())
+}
+
+model AutomationRule {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  name        String
+  description String
+  triggerType String    // DailyBriefing, Event, Schedule
+  isEnabled   Boolean   @default(true)
+  lastRunAt   DateTime?
+  lastResult  String?
+  runCount    Int       @default(0)
+  createdAt   DateTime  @default(now())
+}
+
+
+

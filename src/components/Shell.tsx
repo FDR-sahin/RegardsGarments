@@ -24,6 +24,7 @@ import {
   ShieldAlert,
   IdCard,
   Users,
+  Calculator,
 } from 'lucide-react';
 import { PRESET_USERS, UserSession, RoleDefinition, INITIAL_ROLES, isPathAllowedForRole } from '@/lib/rbac';
 import ErpChatbot from '@/components/ErpChatbot';
@@ -60,6 +61,7 @@ const ALL_NAVIGATION: NavGroup[] = [
     icon: Settings,
     items: [
       { name: 'Roles & Security RBAC', href: '/settings/roles' },
+      { name: 'AI Automation & Audit', href: '/settings/automations' },
       { name: 'Approval Workflow Groups', href: '/settings/approval-groups' },
       { name: 'Job Serial Format', href: '/settings/job-serial-format' },
       { name: 'Cutting Limit Set', href: '/settings/cutting-limit' },
@@ -115,9 +117,26 @@ const ALL_NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    name: 'Payroll',
+    name: 'Accounting & Finance',
+    icon: Calculator,
+    items: [
+      { name: 'Accounting Control Center', href: '/accounting/overview' },
+      { name: 'Voucher & Expense Ledger', href: '/accounting/vouchers' },
+      { name: 'Chart of Accounts & Trial Balance', href: '/accounting/chart-of-accounts' },
+      { name: 'Export L/C & Receivables', href: '/accounting/receivables-payables' },
+    ],
+  },
+  {
+    name: 'HR & Payroll',
     icon: IdCard,
     folders: [
+      {
+        name: 'HR Operations',
+        items: [
+          { name: 'HR Control Center', href: '/hr/overview' },
+          { name: 'Monthly Salary Sheet & Payslips', href: '/payroll/salary-sheet' },
+        ],
+      },
       {
         name: 'Manpower',
         items: [
@@ -167,6 +186,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [isNavigating, setIsNavigating] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
+    'HR Operations': true,
     Manpower: true,
     'Attendance Correction': true,
     'Employee Information': true,

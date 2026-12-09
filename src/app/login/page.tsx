@@ -62,6 +62,8 @@ export default function LoginPage() {
   const demoAccounts = [
     { label: 'Super Admin', user: 'SUPERADMIN' },
     { label: 'Merchandiser', user: 'REGARDSTECH' },
+    { label: 'HR & Payroll', user: 'HRADMIN' },
+    { label: 'Accounts', user: 'ACCOUNTS' },
     { label: 'Planner', user: 'PLANNER' },
     { label: 'Production', user: 'PRODUCTION' },
   ];

@@ -33,6 +33,10 @@ export type ErpDomain =
   | 'seasons'
   | 'productTypes'
   | 'jobSerialFormat'
+  | 'accounting'
+  | 'vouchers'
+  | 'exportLc'
+  | 'salarySheet'
   | 'overview';
 
 export type ErpField =
@@ -120,19 +124,20 @@ export interface ParsedQuery {
 
 // Bengali Unicode -> Banglish/English canonical phrases
 const BENGALI_UNICODE_MAP: Array<[RegExp, string]> = [
-  [/বায়ারদের|বায়ার|ক্রেতা|ক্লায়েন্ট|গ্রাহক/g, ' buyer '],
-  [/সাপ্লায়ারদের|সাপ্লায়ার|সরবরাহকারী|ভেন্ডর/g, ' supplier '],
+  [/বায়ারদের|বায়ারের|বায়ার|বাইয়ার|বেয়ার|ভায়ার|ক্রেতা|ক্লায়েন্ট|গ্রাহক/g, ' buyer '],
+  [/সাপ্লায়ারদের|সাপ্লায়ার|সাপ্লাইয়ার|সরবরাহকারী|ভেন্ডর/g, ' supplier '],
   [/এজেন্ট/g, ' agent '],
-  [/অর্ডারগুলো|অর্ডার/g, ' order '],
+  [/অর্ডারগুলো|অর্ডারগুলা|অর্ডারের|অর্ডার|অডার/g, ' order '],
   [/বিক্রি|বিক্রয়|সেল|আয়|টার্নওভার/g, ' sale '],
   [/টাকা|টাকার/g, ' taka '],
   [/ডলার/g, ' dollar '],
   [/ইমেইল|ই-মেইল|জিমেইল|মেইল/g, ' email '],
+  [/মেসেজ|ম্যাসেজ|বার্তা|রিপ্লাই/g, ' message '],
   [/ফোন|মোবাইল|নাম্বার|নম্বর/g, ' phone '],
   [/যোগাযোগ|কন্টাক্ট/g, ' contact '],
   [/দেশ|দেশের/g, ' country '],
   [/কর্মচারীদের|কর্মচারী|কর্মী|এমপ্লয়ি|স্টাফ|লোকজন|লোক|মানুষ/g, ' employee '],
-  [/বেতন|স্যালারি|মজুরি/g, ' salary '],
+  [/বেতন|স্যালারি|সেলারি|মজুরি/g, ' salary '],
   [/ছুটি|ছুটির/g, ' leave '],
   [/হাজিরা|উপস্থিতি|অ্যাটেনডেন্স/g, ' attendance '],
   [/অনুপস্থিত/g, ' absent '],
@@ -149,34 +154,99 @@ const BENGALI_UNICODE_MAP: Array<[RegExp, string]> = [
   [/স্টাইল/g, ' style '],
   [/কাপড়|ফ্যাব্রিক/g, ' fabric '],
   [/সুতা|ইয়ার্ন/g, ' yarn '],
-  [/শিপমেন্ট|ডেলিভারি|পাঠানো/g, ' shipment '],
+  [/শিপমেন্ট|ডেলিভারি/g, ' shipment '],
+  [/পাঠাও|পাঠান|সেন্ড/g, ' send '],
   [/কস্টিং|খরচ/g, ' costing '],
   [/লাভ|মুনাফা|প্রফিট/g, ' profit '],
   [/ম্যানপাওয়ার|জনবল/g, ' manpower '],
-  [/অ্যাপ্রুভাল|অনুমোদন|অ্যাপ্রুভ/g, ' approval '],
+  [/অ্যাপ্রুভাল|অনুমোদন|অ্যাপ্রুভ|এপ্রুভ/g, ' approval '],
+  [/অ্যাড|এড|যোগ|যুক্ত|তৈরি|বানাও|বানান|নতুন/g, ' add '],
+  [/করো|করেন|করুন/g, ' koro '],
   [/সিজন/g, ' season '],
   [/ব্র্যান্ড/g, ' brand '],
   [/রঙ|কালার/g, ' color '],
   [/সাইজ/g, ' size '],
-  [/কয়টা|কতগুলো|কতজন|কতটা|কত/g, ' koyta '],
+  [/অ্যাকাউন্টিং|অ্যাকাউন্টস|হিসাব/g, ' accounting '],
+  [/ভাউচার/g, ' voucher '],
+  [/কয়টা|কতগুলো|কতগুলা|কতজন|কতটা|কত/g, ' koyta '],
   [/তাদের|ওদের|তার|ওর|এগুলোর|সেগুলোর|ওইগুলোর/g, ' tader '],
-  [/সবগুলো|সব|সকল|মোট/g, ' all total '],
-  [/নামগুলো|নাম/g, ' name '],
+  [/সবগুলো|সবগুলা|সব|সকল|মোট/g, ' all total '],
+  [/নামগুলো|নামগুলা|নাম/g, ' name '],
   [/তালিকা|লিস্ট/g, ' list '],
+  [/গুলো|গুলা/g, ' '],
   [/আজকে|আজকের|আজ/g, ' today '],
   [/গতকাল|কালকের/g, ' yesterday '],
   [/বাকি|পেন্ডিং|অপেক্ষমাণ/g, ' pending '],
   [/সর্বোচ্চ|সবচেয়ে বেশি|বেশি/g, ' highest '],
   [/সর্বনিম্ন|সবচেয়ে কম|কম/g, ' lowest '],
-  [/দাও|দিন|দেখাও|বলো|বলেন|জানাও|চাই|আছে|কিনা/g, ' list '],
+  [/দাও|দিন|দেখাও|দেখান|দেখো|বলো|বলেন|জানাও|চাই|আছে|কিনা/g, ' show '],
+  [/বুঝেন|বোঝেন|বুঝো|বোঝো|বুজো|শুনেন|শোনো/g, ' bujhen '],
+  [/আমার|আমাদের/g, ' amar '],
+  [/ভাই|আরে|একটু|কথা/g, ' kotha '],
   [/হ্যালো|হাই|সালাম|আসসালামু আলাইকুম/g, ' salam '],
 ];
+
+const BN_CONSONANTS: Record<string, string> = {
+  'ক': 'k', 'খ': 'kh', 'গ': 'g', 'ঘ': 'gh', 'ঙ': 'ng',
+  'চ': 'ch', 'ছ': 'chh', 'জ': 'j', 'ঝ': 'jh', 'ঞ': 'n',
+  'ট': 't', 'ঠ': 'th', 'ড': 'd', 'ঢ': 'dh', 'ণ': 'n',
+  'ত': 't', 'থ': 'th', 'দ': 'd', 'ধ': 'dh', 'ন': 'n',
+  'প': 'p', 'ফ': 'f', 'ব': 'b', 'ভ': 'bh', 'ম': 'm',
+  'য': 'j', 'র': 'r', 'ল': 'l', 'শ': 'sh', 'ষ': 'sh',
+  'স': 's', 'হ': 'h', 'ড়': 'r', 'ঢ়': 'rh', 'য়': 'y',
+  'ৎ': 't', 'ং': 'ng', 'ঃ': 'h', 'ঁ': '',
+};
+
+const BN_VOWELS: Record<string, string> = {
+  'অ': 'o', 'আ': 'a', 'ই': 'i', 'ঈ': 'i', 'উ': 'u', 'ঊ': 'u',
+  'ঋ': 'ri', 'এ': 'e', 'ঐ': 'oi', 'ও': 'o', 'ঔ': 'ou',
+};
+
+const BN_SIGNS: Record<string, string> = {
+  'া': 'a', 'ি': 'i', 'ী': 'i', 'ু': 'u', 'ূ': 'u',
+  'ৃ': 'ri', 'ে': 'e', 'ৈ': 'oi', 'ো': 'o', 'ৌ': 'ou',
+  '্': '', '্য': 'y', '্র': 'r',
+};
+
+const BN_DIGITS: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+
+function transliterateRemainingBengali(input: string): string {
+  const chars = Array.from(input);
+  let out = '';
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (BN_DIGITS[ch] !== undefined) {
+      out += BN_DIGITS[ch];
+    } else if (BN_VOWELS[ch] !== undefined) {
+      out += BN_VOWELS[ch];
+    } else if (BN_SIGNS[ch] !== undefined) {
+      out += BN_SIGNS[ch];
+    } else if (BN_CONSONANTS[ch] !== undefined) {
+      out += BN_CONSONANTS[ch];
+      const next = chars[i + 1];
+      const nextIsSign = next && BN_SIGNS[next] !== undefined;
+      const nextIsConsonant = next && BN_CONSONANTS[next] !== undefined;
+      if (!nextIsSign && next !== '্' && nextIsConsonant) {
+        out += 'o';
+      }
+    } else if (/[\u0980-\u09FF]/.test(ch)) {
+      out += '';
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
 
 // Banglish / typo / synonym canonicalization
 const PHRASE_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(e-?mail|g-?mail|gmails|gamil|gmaill|gmal|emil|emial|imail|mail\s*id|email\s*id|mail\s*address|emails|mails)\b/g, 'email'],
   [/\b(phn|fon|fone|mbl|mob|nmbr|numbr|nombor|nambar|cell\s*no|phone\s*no|mobile\s*no|contact\s*no|telephone|tel|whatsapp|phones|numbers)\b/g, 'phone'],
-  [/\b(buyar|byer|bayer|bayers|byers|buyers|buyerder|buyer-der|buyerer|buyer-er|buyergulo|buyergula|buyer-gulo|kroykari|kreta)\b/g, 'buyer'],
+  [/\b(buyar|byer|bayer|bayers|byers|buyers|buyerder|buyer-der|buyerer|buyer-er|buyergulo|buyergula|buyer-gulo|baiyar|bayar|beyar|bhayar|kroykari|kreta)\b/g, 'buyer'],
+  [/\b(massage|messege|msg|messages|massages|riply|replies)\b/g, 'message'],
   [/\b(client|clients|customer|customers|clientder|customerder)\b/g, 'buyer'],
   [/\b(supplyer|supplyers|suplier|supliers|saplayer|saplayers|suplyer|supliyer|suppliers|supplierder|supplier-der|suppliergula|suppliergulo|vendor|vendors|vendorder|sorborahokari|bepari)\b/g, 'supplier'],
   [/\b(ordar|ordars|oders|orderer|order-er|orderder|ordergulo|ordergula|order-gulo|orders)\b/g, 'order'],
@@ -323,11 +393,21 @@ function fuzzyCorrectToken(token: string): string {
 }
 
 export function normalizeQueryText(rawText: string): string {
-  let s = rawText.trim();
-  // 1. Transliterate Bengali Unicode words before ASCII cleanup
+  // 0. Normalize Unicode NFC & collapse decomposed Bengali nukta letters
+  let s = rawText
+    .trim()
+    .normalize('NFC')
+    .replace(/\u09AF\u09BC/g, 'য়')
+    .replace(/\u09A1\u09BC/g, 'ড়')
+    .replace(/\u09A2\u09BC/g, 'ঢ়');
+
+  // 1. Map known Bengali Unicode words/phrases
   for (const [pattern, replacement] of BENGALI_UNICODE_MAP) {
     s = s.replace(pattern, replacement);
   }
+  // 1b. Phonetic-transliterate any remaining Bengali Unicode words (so nothing is silently dropped!)
+  s = transliterateRemainingBengali(s);
+
   // 2. Lowercase and keep ASCII word chars, @, ., -
   s = s.toLowerCase().replace(/[^a-z0-9@\s._-]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -567,6 +647,10 @@ export function parseErpQuery(rawQuery: string): ParsedQuery {
   if (hasWord(normalized, ['season'])) addScore('seasons', 11, 'season');
   if (hasWord(normalized, ['product type', 'item banai', 'ki ki banai', 'category'])) addScore('productTypes', 10, 'product-type');
   if (hasWord(normalized, ['serial format', 'job serial'])) addScore('jobSerialFormat', 12, 'serial-format');
+  if (hasWord(normalized, ['voucher', 'vouchers', 'expense', 'ledger', 'journal'])) addScore('vouchers', 12, 'voucher');
+  if (hasWord(normalized, ['lc', 'l/c', 'receivable', 'commercial invoice', 'realization'])) addScore('exportLc', 12, 'export-lc');
+  if (hasWord(normalized, ['accounting', 'accounts', 'finance', 'chart of accounts', 'trial balance', 'cash', 'profit loss'])) addScore('accounting', 11, 'accounting');
+  if (hasWord(normalized, ['salary sheet', 'payslip', 'payslips', 'payroll run', 'disburse', 'hajira bonus'])) addScore('salarySheet', 13, 'salary-sheet');
   if (hasWord(normalized, ['overview', 'dashboard', 'summary', 'ki ki ase', 'full report', 'help'])) addScore('overview', 8, 'overview');
 
   const domains: DomainScore[] = Array.from(scores.entries())

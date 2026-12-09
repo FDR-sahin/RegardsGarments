@@ -17,6 +17,8 @@ import {
   Tv,
 } from 'lucide-react';
 import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
 
 export default function DailyFinishingTargetPage() {
   const [factory, setFactory] = useState('Regards Fashion Ltd.');
@@ -156,12 +158,19 @@ export default function DailyFinishingTargetPage() {
         </div>
 
         <div className="flex items-center space-x-2.5">
+          <AnimatePresence>
           {saveSuccess && (
-            <span className="flex items-center space-x-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50">
+            <motion.span
+              initial={{ opacity: 0, y: -4, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.95 }}
+              className="flex items-center space-x-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50"
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Target Saved</span>
-            </span>
+            </motion.span>
           )}
+          </AnimatePresence>
           <Link
             href="/production/hourly-finishing-board"
             className="flex items-center space-x-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 shadow-sm hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
@@ -169,13 +178,13 @@ export default function DailyFinishingTargetPage() {
             <Tv className="h-4 w-4 text-purple-600" />
             <span>Open Realtime TV Board</span>
           </Link>
-          <button
+          <MotionButton
             onClick={handleSaveAll}
-            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-95 transition"
+            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
           >
             <Save className="h-4 w-4" />
             <span>Save Setup</span>
-          </button>
+          </MotionButton>
         </div>
       </div>
 
@@ -390,19 +399,19 @@ export default function DailyFinishingTargetPage() {
       </div>
 
       {/* PO Allocation Section */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
+      <MotionCard className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">Active Purchase Order Allocations</h3>
             <p className="text-xs text-slate-400">PO production share, required hours, target per hour, and SMV</p>
           </div>
-          <button
+          <MotionButton
             onClick={() => setIsAddModalOpen(true)}
             className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" />
             <span>Add PO Allocation</span>
-          </button>
+          </MotionButton>
         </div>
 
         <div className="overflow-x-auto">
@@ -424,7 +433,7 @@ export default function DailyFinishingTargetPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {allocations.map((a, idx) => (
-                <tr key={a.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                <MotionTableRow key={a.id} index={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                   <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                   <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{a.buyer}</td>
                   <td className="py-2.5 px-3 font-semibold text-blue-600 dark:text-blue-400">{a.styleNo}</td>
@@ -438,7 +447,7 @@ export default function DailyFinishingTargetPage() {
                   <td className="py-2.5 px-3 text-center font-mono">{a.reqHour}h</td>
                   <td className="py-2.5 px-3 text-center font-bold text-emerald-600">{a.effi}%</td>
                   <td className="py-2.5 px-3 text-slate-500">{a.remarks}</td>
-                </tr>
+                </MotionTableRow>
               ))}
             </tbody>
             <tfoot>
@@ -454,12 +463,11 @@ export default function DailyFinishingTargetPage() {
             </tfoot>
           </table>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Modal: Add PO Allocation */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <AnimatedModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} maxWidthClass="max-w-md">
+          <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b pb-2">
               Add Finishing Allocation
             </h3>
@@ -505,21 +513,20 @@ export default function DailyFinishingTargetPage() {
                 />
               </div>
               <div className="flex justify-end space-x-2 pt-3">
-                <button
+                <MotionButton
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
                   className="rounded border px-3 py-1.5"
                 >
                   Cancel
-                </button>
-                <button type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
+                </MotionButton>
+                <MotionButton type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
                   Add Allocation
-                </button>
+                </MotionButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }

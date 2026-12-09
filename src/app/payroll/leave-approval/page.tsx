@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, Clock, AlertCircle, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, XCircle, Clock, AlertCircle, ShieldCheck, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, MotionCard, MotionTableRow } from '@/components/MotionPrimitives';
 
 export default function LeaveApprovalPage() {
   const [pendingApprovals, setPendingApprovals] = useState([
@@ -33,10 +35,14 @@ export default function LeaveApprovalPage() {
     },
   ]);
 
+  const [isLoading, setIsLoading] = useState(true);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
+    if (typeof fetch !== 'function') {
+      setIsLoading(false);
+      return;
+    }
     fetch('/api/erp?entity=leaveApplications')
       .then((r) => r.json())
       .then((json) => {
@@ -59,7 +65,8 @@ export default function LeaveApprovalPage() {
           setPendingApprovals(pending);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
   }, []);
 
   const handleApprove = async (id: string, empName: string) => {
@@ -101,21 +108,34 @@ export default function LeaveApprovalPage() {
             <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
               Multi-Level Workflow
             </span>
+            {isLoading && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                <Loader2 className="h-3 w-3 animate-spin text-purple-600" />
+                <span>Syncing...</span>
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Evaluate pending employee leave applications according to the factory reverse-numerical hierarchy (Level N down to Level 1).
           </p>
         </div>
 
+        <AnimatePresence>
         {actionSuccess && (
-          <span className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg dark:bg-emerald-950/50">
+          <motion.span
+            initial={{ opacity: 0, y: -6, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96 }}
+            className="flex items-center space-x-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg dark:bg-emerald-950/50"
+          >
             <CheckCircle2 className="h-4 w-4" />
             <span>{actionSuccess}</span>
-          </span>
+          </motion.span>
         )}
+        </AnimatePresence>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+      <MotionCard className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
@@ -132,7 +152,7 @@ export default function LeaveApprovalPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {pendingApprovals.map((p, idx) => (
-              <tr key={p.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+              <MotionTableRow key={p.id} index={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                 <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                 <td className="py-2.5 px-3">
                   <div className="font-bold text-slate-900 dark:text-white">{p.empName}</div>
@@ -153,21 +173,21 @@ export default function LeaveApprovalPage() {
                 </td>
                 <td className="py-2.5 px-3 text-center">
                   <div className="flex items-center justify-center space-x-1.5">
-                    <button
+                    <MotionButton
                       onClick={() => handleApprove(p.id, p.empName)}
                       className="rounded bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow hover:bg-emerald-700 transition"
                     >
                       Approve
-                    </button>
-                    <button
+                    </MotionButton>
+                    <MotionButton
                       onClick={() => handleReject(p.id, p.empName)}
                       className="rounded border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950/40"
                     >
                       Reject
-                    </button>
+                    </MotionButton>
                   </div>
                 </td>
-              </tr>
+              </MotionTableRow>
             ))}
           </tbody>
         </table>
@@ -178,7 +198,7 @@ export default function LeaveApprovalPage() {
             <span>All pending leave requests have been reviewed.</span>
           </div>
         )}
-      </div>
+      </MotionCard>
     </div>
   );
 }

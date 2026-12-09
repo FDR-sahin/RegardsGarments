@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Printer, Calendar, Search } from 'lucide-react';
+import { MotionButton, MotionCard } from '@/components/MotionPrimitives';
 
 interface PoPipelineRow {
   id: string;
@@ -113,14 +114,14 @@ export default function FactoryStatusClient({
             Daily &amp; monthly GMT production summary with 7-stage factory pipeline reconciliation.
           </p>
         </div>
-        <button
+        <MotionButton
           type="button"
           onClick={() => window.print()}
           className="inline-flex items-center gap-1.5 rounded-md bg-[#0b63f6] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#0952cc]"
         >
           <Printer className="h-3.5 w-3.5" />
           <span>Print</span>
-        </button>
+        </MotionButton>
       </div>
 
       {/* Main 2-Column Layout matching Image 6 */}
@@ -168,7 +169,7 @@ export default function FactoryStatusClient({
         {/* Right Production Summary Table Card */}
         <div className="lg:col-span-9 space-y-5">
           {showDaily && (
-            <div className="rounded-lg border border-[#e2e8f0] bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <MotionCard className="rounded-lg border border-[#e2e8f0] bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold text-[#334155] dark:text-slate-200">
                   Daily GMT Production Summary with Earning
@@ -183,13 +184,13 @@ export default function FactoryStatusClient({
                     />
                     <Calendar className="h-3.5 w-3.5 text-slate-400" />
                   </div>
-                  <button
+                  <MotionButton
                     type="button"
                     className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#0b63f6] px-3 text-xs font-semibold text-white hover:bg-[#0952cc]"
                   >
                     <Search className="h-3.5 w-3.5" />
                     <span>Search</span>
-                  </button>
+                  </MotionButton>
                 </div>
               </div>
 
@@ -226,12 +227,12 @@ export default function FactoryStatusClient({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </MotionCard>
           )}
 
           {/* 7-Stage Pipeline Reconciliation Table */}
           {showMonthly && (
-            <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-2xs dark:border-slate-700 dark:bg-slate-900">
+            <MotionCard delay={0.08} className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-2xs dark:border-slate-700 dark:bg-slate-900">
               <div className="border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
                 <h3 className="text-xs font-bold text-[#0f172a] dark:text-white">
                   7-Stage Order Production Pipeline (Live PO Reconciliation)
@@ -282,7 +283,7 @@ export default function FactoryStatusClient({
                   </tbody>
                 </table>
               </div>
-            </div>
+            </MotionCard>
           )}
         </div>
       </div>

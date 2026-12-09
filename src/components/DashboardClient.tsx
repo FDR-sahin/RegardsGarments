@@ -7,6 +7,8 @@ import {
   Search,
   ArrowUpRight,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, MotionCard, MotionTableRow, ERP_EASE } from '@/components/MotionPrimitives';
 
 interface PoSummary {
   id: string;
@@ -141,20 +143,30 @@ export default function DashboardClient({
         {/* Category Pill Tabs + Live DB Counter Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
-            {(['KNIT', 'WOVEN', 'SWEATER'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveCategory(tab)}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-bold transition ${
-                  activeCategory === tab
-                    ? 'bg-[#0b63f6] text-white shadow-2xs'
-                    : 'border border-[#e2e8f0] bg-white text-[#475569] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+            {(['KNIT', 'WOVEN', 'SWEATER'] as const).map((tab) => {
+              const active = activeCategory === tab;
+              return (
+                <MotionButton
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveCategory(tab)}
+                  className={`relative rounded-md px-3.5 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? 'text-white shadow-2xs'
+                      : 'border border-[#e2e8f0] bg-white text-[#475569] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="dashboard-category-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                      className="absolute inset-0 rounded-md bg-[#0b63f6]"
+                    />
+                  )}
+                  <span className="relative z-10">{tab}</span>
+                </MotionButton>
+              );
+            })}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#475569] dark:text-slate-300">
@@ -207,13 +219,13 @@ export default function DashboardClient({
             </div>
           </div>
 
-          <button
+          <MotionButton
             type="button"
             onClick={() => setShowOrdersDrawer((p) => !p)}
             className="h-9 rounded-md bg-[#0b63f6] px-4 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#0952cc]"
           >
             Details
-          </button>
+          </MotionButton>
 
           <Link
             href="/merchandising/purchase-orders"
@@ -225,7 +237,7 @@ export default function DashboardClient({
         </div>
 
         {/* Grouped Bar Chart Card */}
-        <div className="rounded-lg border border-[#e2e8f0] bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-black">
+        <MotionCard className="rounded-lg border border-[#e2e8f0] bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-black">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="w-24 hidden sm:block" />
             <h2 className="text-xs font-bold text-[#0f172a] dark:text-white">
@@ -269,21 +281,34 @@ export default function DashboardClient({
                   onMouseLeave={() => setHoveredIdx(null)}
                   className="relative flex h-full flex-1 items-end justify-center gap-0.5 border-l border-slate-100 px-1 dark:border-slate-800"
                 >
-                  <div
-                    className="w-2.5 sm:w-3.5 rounded-t-[2px] bg-[#8ec5fc] transition-all"
-                    style={{ height: `${Math.max(capH, m.capacityQty > 0 ? 3 : 0)}%` }}
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${Math.max(capH, m.capacityQty > 0 ? 3 : 0)}%` }}
+                    transition={{ duration: 0.45, delay: idx * 0.03, ease: ERP_EASE }}
+                    className="w-2.5 sm:w-3.5 rounded-t-[2px] bg-[#8ec5fc]"
                   />
-                  <div
-                    className="w-2.5 sm:w-3.5 rounded-t-[2px] bg-[#1d70f5] transition-all"
-                    style={{ height: `${Math.max(ordH, m.totalOrder > 0 ? 3 : 0)}%` }}
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${Math.max(ordH, m.totalOrder > 0 ? 3 : 0)}%` }}
+                    transition={{ duration: 0.45, delay: idx * 0.03 + 0.05, ease: ERP_EASE }}
+                    className="w-2.5 sm:w-3.5 rounded-t-[2px] bg-[#1d70f5]"
                   />
-                  <div
-                    className="w-2.5 sm:w-3.5 rounded-t-[2px] bg-[#38bdf8] transition-all"
-                    style={{ height: `${Math.max(expH, m.exportQty > 0 ? 3 : 0)}%` }}
+                  <motion.div
+                    initial={{ height: 0 }}
+                    animate={{ height: `${Math.max(expH, m.exportQty > 0 ? 3 : 0)}%` }}
+                    transition={{ duration: 0.45, delay: idx * 0.03 + 0.1, ease: ERP_EASE }}
+                    className="w-2.5 sm:w-3.5 rounded-t-[2px] bg-[#38bdf8]"
                   />
 
+                  <AnimatePresence>
                   {hoveredIdx === idx && (
-                    <div className="pointer-events-none absolute bottom-1/2 left-1/2 z-20 w-40 -translate-x-1/2 rounded-md bg-[#1e293b] px-2.5 py-2 text-[10px] text-white shadow-lg">
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                      transition={{ duration: 0.14 }}
+                      className="pointer-events-none absolute bottom-1/2 left-1/2 z-20 w-40 -translate-x-1/2 rounded-md bg-[#1e293b] px-2.5 py-2 text-[10px] text-white shadow-lg"
+                    >
                       <div className="mb-1 font-bold">{m.label}</div>
                       <div className="flex items-center justify-between">
                         <span className="text-[#8ec5fc]">Capacity Qty:</span>
@@ -297,8 +322,9 @@ export default function DashboardClient({
                         <span className="text-[#38bdf8]">Export Qty:</span>
                         <span className="font-mono">{m.exportQty.toLocaleString()}</span>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
                 </div>
               );
             })}
@@ -310,10 +336,10 @@ export default function DashboardClient({
               </div>
             ))}
           </div>
-        </div>
+        </MotionCard>
 
         {/* Click ERP Ice-Blue Particulars Matrix Table */}
-        <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-2xs dark:border-zinc-800 dark:bg-black">
+        <MotionCard delay={0.08} className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-2xs dark:border-zinc-800 dark:bg-black">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[11px] whitespace-nowrap">
               <thead>
@@ -502,10 +528,10 @@ export default function DashboardClient({
               </tbody>
             </table>
           </div>
-        </div>
+        </MotionCard>
 
         {/* Active Production Orders Table (toggled by Details or always compactly visible) */}
-        <div className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-2xs dark:border-slate-700 dark:bg-slate-900">
+        <MotionCard delay={0.14} className="overflow-hidden rounded-lg border border-[#cbd5e1] bg-white shadow-2xs dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center justify-between border-b border-[#e2e8f0] bg-[#f8fafc] px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
             <h3 className="text-xs font-bold text-[#0f172a] dark:text-white">
               Active Purchase Orders {showOrdersDrawer ? '(Expanded Details)' : ''}
@@ -533,8 +559,8 @@ export default function DashboardClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e2e8f0] dark:divide-slate-800">
-                {pos.map((po) => (
-                  <tr key={po.id} className="hover:bg-[#f8fafc] dark:hover:bg-slate-800/40">
+                {pos.map((po, idx) => (
+                  <MotionTableRow key={po.id} index={idx} className="hover:bg-[#f8fafc] dark:hover:bg-slate-800/40">
                     <td className="py-2 px-3 font-bold text-[#0b63f6]">{po.poNo}</td>
                     <td className="py-2 px-3">{po.buyerName}</td>
                     <td className="py-2 px-3 font-mono">{po.styleNo}</td>
@@ -551,12 +577,12 @@ export default function DashboardClient({
                         {po.status}
                       </span>
                     </td>
-                  </tr>
+                  </MotionTableRow>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </MotionCard>
       </section>
     </div>
   );

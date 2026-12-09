@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Plus, X, Layers } from 'lucide-react';
+import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
 
 export default function StylesClient({ initialStyles, buyers }: { initialStyles: any[]; buyers: any[] }) {
   const [styles, setStyles] = useState(initialStyles);
@@ -74,16 +75,16 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
             Garment style definition, Standard Minute Value (SMV), and Fabric Bill of Materials (BOM).
           </p>
         </div>
-        <button
+        <MotionButton
           onClick={() => setIsModalOpen(true)}
           className="inline-flex items-center space-x-2 rounded-md bg-[#0b63f6] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#0952cc] transition-colors"
         >
           <Plus className="h-4 w-4" />
           <span>New Style Entry</span>
-        </button>
+        </MotionButton>
       </div>
 
-      <div className="rounded-lg border border-[#cbd5e1] bg-white shadow-2xs overflow-hidden">
+      <MotionCard className="rounded-lg border border-[#cbd5e1] bg-white shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#cbd5e1] bg-[#d8e6f8] font-bold text-[#0f172a]">
@@ -100,8 +101,8 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {styles.map((style) => (
-                <tr key={style.id} className="hover:bg-slate-50/50">
+              {styles.map((style, idx) => (
+                <MotionTableRow key={style.id} index={idx} className="hover:bg-slate-50/50">
                   <td className="py-3 px-4 font-mono font-bold text-blue-600">{style.styleNo}</td>
                   <td className="py-3 px-4 font-semibold text-slate-800">{style.buyer.name}</td>
                   <td className="py-3 px-4 max-w-xs truncate text-slate-500">{style.description}</td>
@@ -119,22 +120,21 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
                       {style._count.purchaseOrders} POs
                     </span>
                   </td>
-                </tr>
+                </MotionTableRow>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Modal Dialog Form */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <AnimatedModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-lg">
+          <div className="w-full rounded-xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 bg-slate-50">
               <h3 className="text-sm font-bold text-slate-900">New Style Master Registration</h3>
-              <button onClick={() => setIsModalOpen(false)} className="rounded p-1 text-slate-400 hover:text-slate-600">
+              <MotionButton onClick={() => setIsModalOpen(false)} className="rounded p-1 text-slate-400 hover:text-slate-600">
                 <X className="h-5 w-5" />
-              </button>
+              </MotionButton>
             </div>
             <form onSubmit={handleAddStyle} className="p-5 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
@@ -244,24 +244,23 @@ export default function StylesClient({ initialStyles, buyers }: { initialStyles:
               </div>
 
               <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-200">
-                <button
+                <MotionButton
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   className="rounded px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                 >
                   Cancel
-                </button>
-                <button
+                </MotionButton>
+                <MotionButton
                   type="submit"
                   className="rounded bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-blue-700"
                 >
                   Save Style
-                </button>
+                </MotionButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }

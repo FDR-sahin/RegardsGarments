@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { FileText, Plus, CheckCircle, Clock } from 'lucide-react';
+import { MotionButton, StaggerGrid, StaggerItem } from '@/components/MotionPrimitives';
 
 export default async function WorkOrdersPage() {
   const workOrderTypes = [
@@ -24,11 +25,11 @@ export default async function WorkOrdersPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {workOrderTypes.map((wo, i) => (
-          <div
+          <StaggerItem
             key={i}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm hover:border-blue-500 transition-all space-y-2.5"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm hover:border-blue-500 transition-colors space-y-2.5"
           >
             <div className="flex items-center justify-between">
               <span className="rounded bg-blue-50 dark:bg-blue-950 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-600">
@@ -38,12 +39,12 @@ export default async function WorkOrdersPage() {
             </div>
             <h3 className="text-xs font-bold text-slate-900 dark:text-white">{wo.name}</h3>
             <p className="text-[11px] text-slate-500">{wo.desc}</p>
-            <button className="w-full mt-2 rounded bg-slate-100 dark:bg-slate-800 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-600 hover:text-white transition-colors">
+            <MotionButton className="w-full mt-2 rounded bg-slate-100 dark:bg-slate-800 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-600 hover:text-white transition-colors">
               Open Requisition
-            </button>
-          </div>
+            </MotionButton>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerGrid>
     </div>
   );
 }

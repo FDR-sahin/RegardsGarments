@@ -16,6 +16,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { INITIAL_ROLES, RoleDefinition } from '@/lib/rbac';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, MotionCard, AnimatedModal } from '@/components/MotionPrimitives';
 
 interface ModuleConfig {
   id: string;
@@ -148,19 +150,26 @@ export default function RolesManagementPage() {
         </div>
 
         <div className="flex items-center space-x-3">
+          <AnimatePresence>
           {saveSuccess && (
-            <span className="flex items-center space-x-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50">
+            <motion.span
+              initial={{ opacity: 0, y: -4, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.95 }}
+              className="flex items-center space-x-1 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded dark:bg-emerald-950/50"
+            >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>Permissions Synchronized</span>
-            </span>
+            </motion.span>
           )}
-          <button
+          </AnimatePresence>
+          <MotionButton
             onClick={() => setIsNewRoleModalOpen(true)}
-            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 active:scale-95 transition"
+            className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 transition"
           >
             <Plus className="h-4 w-4" />
             <span>Create New Role</span>
-          </button>
+          </MotionButton>
         </div>
       </div>
 
@@ -178,8 +187,10 @@ export default function RolesManagementPage() {
               const isDefault = ['role-superadmin', 'role-merchandiser', 'role-planner', 'role-production'].includes(r.id);
 
               return (
-                <div
+                <motion.div
                   key={r.id}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.99 }}
                   onClick={() => setSelectedRole(r)}
                   className={`group relative flex cursor-pointer flex-col rounded-xl border p-3.5 transition ${
                     isSelected
@@ -211,7 +222,7 @@ export default function RolesManagementPage() {
                     </span>
 
                     {!isDefault && (
-                      <button
+                      <MotionButton
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteRole(r.id);
@@ -220,10 +231,10 @@ export default function RolesManagementPage() {
                         title="Delete Role"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </MotionButton>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -304,20 +315,19 @@ export default function RolesManagementPage() {
       </div>
 
       {/* Modal: Create New Role */}
-      {isNewRoleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <AnimatedModal isOpen={isNewRoleModalOpen} onClose={() => setIsNewRoleModalOpen(false)} maxWidthClass="max-w-md">
+          <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center space-x-2">
                 <ShieldPlus className="h-5 w-5 text-blue-600" />
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">Create New Factory Role</h3>
               </div>
-              <button
+              <MotionButton
                 onClick={() => setIsNewRoleModalOpen(false)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 ✕
-              </button>
+              </MotionButton>
             </div>
 
             <form onSubmit={handleCreateNewRole} className="mt-4 space-y-4">
@@ -359,24 +369,23 @@ export default function RolesManagementPage() {
               </div>
 
               <div className="flex justify-end space-x-2 pt-2">
-                <button
+                <MotionButton
                   type="button"
                   onClick={() => setIsNewRoleModalOpen(false)}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
                 >
                   Cancel
-                </button>
-                <button
+                </MotionButton>
+                <MotionButton
                   type="submit"
                   className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-blue-700"
                 >
                   Provision Role
-                </button>
+                </MotionButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }

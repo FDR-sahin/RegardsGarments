@@ -26,8 +26,11 @@ import {
   CheckCircle2,
   Truck,
   Package,
+  Loader2,
 } from 'lucide-react';
 import { PRESET_USERS, AppRole } from '@/lib/rbac';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, ERP_EASE } from '@/components/MotionPrimitives';
 
 const WHEEL_MODULES = [
   { label: 'MERCHANDISING', icon: ShoppingBag },
@@ -147,10 +150,14 @@ export default function LoginPage() {
           })}
 
           {/* Center Glowing White ERP Circle */}
-          <div className="relative z-10 flex h-36 w-36 items-center justify-center rounded-full bg-white shadow-[0_0_55px_rgba(56,189,248,0.65)] ring-4 ring-sky-400/40">
+          <motion.div
+            animate={{ scale: [1, 1.04, 1], boxShadow: ['0 0 40px rgba(56,189,248,0.55)', '0 0 65px rgba(56,189,248,0.85)', '0 0 40px rgba(56,189,248,0.55)'] }}
+            transition={{ repeat: Infinity, duration: 3.2, ease: 'easeInOut' }}
+            className="relative z-10 flex h-36 w-36 items-center justify-center rounded-full bg-white ring-4 ring-sky-400/40"
+          >
             <div className="absolute inset-2 rounded-full border border-sky-100" />
             <span className="relative text-3xl font-black tracking-wide text-[#0b2b5e]">ERP</span>
-          </div>
+          </motion.div>
 
           {/* 16 Octagonal Module Badges */}
           {WHEEL_MODULES.map((mod, idx) => {
@@ -160,16 +167,20 @@ export default function LoginPage() {
             const x = Math.cos(angleRad) * radius;
             const y = Math.sin(angleRad) * radius;
             return (
-              <div
+              <motion.div
                 key={mod.label}
-                className="absolute z-20 flex h-[60px] w-[62px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-xl border border-sky-400/35 bg-[#06265a]/90 px-1 text-center shadow-lg backdrop-blur-xs transition-transform hover:scale-105 hover:border-sky-300/70"
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.35, delay: idx * 0.03, ease: ERP_EASE }}
+                whileHover={{ scale: 1.12, borderColor: 'rgba(125,211,252,0.85)' }}
+                className="absolute z-20 flex h-[60px] w-[62px] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-xl border border-sky-400/35 bg-[#06265a]/90 px-1 text-center shadow-lg backdrop-blur-xs"
                 style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
               >
                 <Icon className="h-4 w-4 text-sky-200 mb-1" />
                 <span className="text-[7px] font-bold leading-tight tracking-tight text-white/95">
                   {mod.label}
                 </span>
-              </div>
+              </motion.div>
             );
           })}
         </div>
@@ -222,7 +233,12 @@ export default function LoginPage() {
         </div>
 
         {/* Center Login Form */}
-        <div className="mx-auto my-8 w-full max-w-[400px] space-y-5">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: ERP_EASE }}
+          className="mx-auto my-8 w-full max-w-[400px] space-y-5"
+        >
           <div>
             <h1 className="text-[26px] font-bold tracking-tight text-[#0f172a]">Welcome back!</h1>
             <p className="mt-1 text-[13px] text-[#64748b]">
@@ -230,12 +246,19 @@ export default function LoginPage() {
             </p>
           </div>
 
+          <AnimatePresence>
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -287,15 +310,15 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <button
+            <MotionButton
               type="submit"
               disabled={loading}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0b63f6] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0952cc] disabled:opacity-50"
             >
-              <LogIn className="h-4 w-4" />
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
               <span>{loading ? 'Signing in...' : 'Sign In'}</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+              {!loading && <ArrowRight className="h-4 w-4" />}
+            </MotionButton>
           </form>
 
           {/* Clean Quick Role Switcher Divider */}
@@ -311,7 +334,7 @@ export default function LoginPage() {
 
             <div className="grid grid-cols-2 gap-2.5">
               {demoAccounts.map((demo) => (
-                <button
+                <MotionButton
                   key={demo.user}
                   type="button"
                   disabled={loading}
@@ -319,11 +342,11 @@ export default function LoginPage() {
                   className="flex items-center justify-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2 text-xs font-semibold text-[#334155] shadow-2xs transition hover:border-[#0b63f6]/50 hover:bg-[#f8fafc] hover:text-[#0b63f6]"
                 >
                   <span>{demo.label}</span>
-                </button>
+                </MotionButton>
               ))}
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Bottom Security Footer */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-slate-100 pt-4 text-[11px] text-[#64748b]">

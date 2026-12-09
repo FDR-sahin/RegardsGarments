@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import type { ErpChatContext, ErpChatResponse } from '@/lib/erp-assistant';
 import type { UserSession } from '@/lib/rbac';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MotionButton, ERP_SPRING } from '@/components/MotionPrimitives';
 
 interface ChatMessage {
   id: string;
@@ -160,8 +162,15 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end">
       {/* Floating Chat Panel */}
+      <AnimatePresence>
       {isOpen && (
-        <div
+        <motion.div
+          key="erp-chat-dialog"
+          initial={{ opacity: 0, y: 20, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 16, scale: 0.94 }}
+          transition={ERP_SPRING}
+          style={{ transformOrigin: 'bottom right' }}
           className="mb-3 flex h-[520px] max-h-[80vh] w-[calc(100vw-2rem)] sm:w-[395px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
           role="dialog"
           aria-label="RegardsERP AI Assistant"
@@ -210,8 +219,11 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/50 p-3.5 dark:bg-slate-950/40">
             {messages.map((msg, msgIdx) => (
-              <div
+              <motion.div
                 key={msg.id}
+                initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.2 }}
                 className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
               >
                 <div
@@ -296,7 +308,7 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
                         msg.payload.suggestions.length > 0 && (
                           <div className="flex flex-wrap gap-1 pt-1">
                             {msg.payload.suggestions.map((sug) => (
-                              <button
+                              <MotionButton
                                 key={sug}
                                 type="button"
                                 disabled={loading}
@@ -304,7 +316,7 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
                                 className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                               >
                                 {sug}
-                              </button>
+                              </MotionButton>
                             ))}
                           </div>
                         )}
@@ -312,14 +324,14 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
                   )}
                 </div>
                 <span className="mt-0.5 px-1 text-[9px] text-slate-400">{msg.createdAt}</span>
-              </div>
+              </motion.div>
             ))}
 
             {/* Only show 3 clean starter suggestions before first user message */}
             {messages.length === 1 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {STARTER_PROMPTS.map((prompt) => (
-                  <button
+                  <MotionButton
                     key={prompt}
                     type="button"
                     disabled={loading}
@@ -327,18 +339,22 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
                     className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   >
                     {prompt}
-                  </button>
+                  </MotionButton>
                 ))}
               </div>
             )}
 
             {loading && (
-              <div className="flex items-start">
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-start"
+              >
                 <div className="flex items-center space-x-2 rounded-2xl rounded-bl-sm border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
                   <span>Checking database...</span>
                 </div>
-              </div>
+              </motion.div>
             )}
             <div ref={endRef} />
           </div>
@@ -356,24 +372,28 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
               disabled={loading}
               className="h-9 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-900"
             />
-            <button
+            <MotionButton
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Send message"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0b63f6] text-white shadow-sm hover:bg-[#0952cc] disabled:opacity-50 transition"
             >
               <Send className="h-4 w-4" />
-            </button>
+            </MotionButton>
           </form>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Floating Right-Side Trigger Button (Chat icon, no star icon) */}
-      <button
+      <motion.button
         type="button"
+        whileHover={{ scale: 1.05, y: -2 }}
+        whileTap={{ scale: 0.94 }}
+        transition={ERP_SPRING}
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? 'Close ERP AI Assistant' : 'Open ERP AI Assistant'}
-        className="group flex items-center space-x-2.5 rounded-full bg-gradient-to-r from-[#0b63f6] via-[#083576] to-[#041840] px-4 py-3 text-white shadow-xl ring-2 ring-white/80 transition-all hover:scale-105 hover:shadow-2xl active:scale-95 dark:ring-slate-800"
+        className="group flex items-center space-x-2.5 rounded-full bg-gradient-to-r from-[#0b63f6] via-[#083576] to-[#041840] px-4 py-3 text-white shadow-xl ring-2 ring-white/80 hover:shadow-2xl dark:ring-slate-800"
       >
         <div className="relative flex items-center justify-center">
           {isOpen ? <X className="h-5 w-5" /> : <MessageSquare className="h-5 w-5" />}
@@ -390,7 +410,7 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
             {isOpen ? 'Click to minimize' : 'Ask Live Garments DB'}
           </div>
         </div>
-      </button>
+      </motion.button>
     </div>
   );
 }

@@ -27,6 +27,9 @@ import {
 } from 'lucide-react';
 import { PRESET_USERS, UserSession, RoleDefinition, INITIAL_ROLES, isPathAllowedForRole } from '@/lib/rbac';
 import ErpChatbot from '@/components/ErpChatbot';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { ErpRouteBar } from '@/components/ErpLoading';
+import { ERP_EASE, MotionButton } from '@/components/MotionPrimitives';
 
 interface NavLeaf {
   name: string;
@@ -161,6 +164,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isNavigating, setIsNavigating] = useState(false);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
     Manpower: true,
@@ -172,6 +176,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   // RBAC User Session State
   const [currentUser, setCurrentUser] = useState<UserSession>(PRESET_USERS.SUPERADMIN);
   const [customRoles, setCustomRoles] = useState<RoleDefinition[]>(INITIAL_ROLES);
+
+  // Clear route loading bar as soon as pathname changes
+  useEffect(() => {
+    setIsNavigating(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isNavigating) return;
+    const timer = setTimeout(() => setIsNavigating(false), 4000);
+    return () => clearTimeout(timer);
+  }, [isNavigating]);
+
+  const handleNavClick = (href: string) => {
+    if (href !== pathname) setIsNavigating(true);
+  };
 
   // Sync theme, user session & custom roles from localStorage (always before conditional return)
   useEffect(() => {
@@ -234,7 +253,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   // If on login page, render full screen without the dashboard shell
   if (pathname === '/login') {
-    return <div className="min-h-screen">{children}</div>;
+    return (
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen">{children}</div>
+      </MotionConfig>
+    );
   }
 
   const toggleTheme = () => {
@@ -253,7 +276,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const companies = ['REGARDS FASHION LTD.', 'REGARD GARMENTS LTD.', 'ABLOOM DESIGN LTD.'];
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className={`min-h-screen flex ${isDarkMode ? 'dark bg-black text-zinc-100' : 'bg-white text-[#0f172a]'}`}>
+      <ErpRouteBar isNavigating={isNavigating} />
       {/* Left Sidebar: Full Tree OR Collapsed Mini Icon Rail (matching reference) */}
       {sidebarOpen ? (
         <aside className="sticky top-0 flex h-screen w-[248px] shrink-0 flex-col justify-between border-r border-[#e2e8f0] bg-white dark:border-zinc-800 dark:bg-black">
@@ -296,13 +321,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={group.name}
                         href={group.href}
-                        className={`flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] transition-colors ${
+                        onClick={() => handleNavClick(group.href!)}
+                        className={`relative flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] transition-colors ${
                           active
-                            ? 'bg-[#f1f5f9] font-semibold text-[#0b63f6] dark:bg-slate-800 dark:text-blue-400'
+                            ? 'font-semibold text-[#0b63f6] dark:text-blue-400'
                             : 'font-medium text-[#1e293b] hover:bg-[#f8fafc] dark:text-slate-200 dark:hover:bg-slate-800/60'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5">
+                        {active && (
+                          <motion.span
+                            layoutId="erp-active-nav-pill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 rounded-md bg-[#f1f5f9] dark:bg-slate-800"
+                          />
+                        )}
+                        <div className="relative z-10 flex items-center gap-2.5">
                           <Icon className="h-4 w-4 text-[#475569] dark:text-slate-400" />
                           <span>{group.name}</span>
                         </div>
@@ -312,8 +345,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
                   return (
                     <div key={group.name}>
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.985 }}
                         onClick={() => setActiveMenu(isGroupOpen ? '__none__' : group.name)}
                         className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-[13px] transition-colors ${
                           containsActive
@@ -325,43 +359,69 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                           <Icon className="h-4 w-4 text-[#475569] dark:text-slate-400" />
                           <span>{group.name}</span>
                         </div>
-                        {isGroupOpen ? (
+                        <motion.span
+                          animate={{ rotate: isGroupOpen ? 180 : 0 }}
+                          transition={{ duration: 0.18 }}
+                          className="flex items-center"
+                        >
                           <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                        ) : (
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                        )}
-                      </button>
+                        </motion.span>
+                      </motion.button>
 
+                      <AnimatePresence initial={false}>
                       {isGroupOpen && group.items && (
-                        <div className="mt-0.5 space-y-0.5 pl-4">
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2, ease: ERP_EASE }}
+                          className="overflow-hidden mt-0.5 space-y-0.5 pl-4"
+                        >
                           {group.items.map((item) => {
                             const active = pathname === item.href;
                             return (
                               <Link
                                 key={item.href}
                                 href={item.href}
-                                className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] transition-colors ${
+                                onClick={() => handleNavClick(item.href)}
+                                className={`relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] transition-colors ${
                                   active
-                                    ? 'bg-[#f1f5f9] font-semibold text-[#0b63f6] dark:bg-slate-800 dark:text-blue-400'
+                                    ? 'font-semibold text-[#0b63f6] dark:text-blue-400'
                                     : 'text-[#334155] hover:bg-[#f8fafc] hover:text-[#0f172a] dark:text-slate-300 dark:hover:bg-slate-800/50'
                                 }`}
                               >
-                                <Check className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0b63f6]' : 'text-[#475569] dark:text-slate-400'}`} />
-                                <span className="truncate">{item.name}</span>
+                                {active && (
+                                  <motion.span
+                                    layoutId="erp-active-nav-pill"
+                                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                    className="absolute inset-0 rounded-md bg-[#f1f5f9] dark:bg-slate-800"
+                                  />
+                                )}
+                                <Check className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0b63f6]' : 'text-[#475569] dark:text-slate-400'}`} />
+                                <span className="relative z-10 truncate">{item.name}</span>
                               </Link>
                             );
                           })}
-                        </div>
+                        </motion.div>
                       )}
+                      </AnimatePresence>
 
+                      <AnimatePresence initial={false}>
                       {isGroupOpen && group.folders && (
-                        <div className="mt-0.5 space-y-0.5 pl-3">
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2, ease: ERP_EASE }}
+                          className="overflow-hidden mt-0.5 space-y-0.5 pl-3"
+                        >
                           {group.folders.map((folder) => {
                             const folderOpen = openFolders[folder.name] ?? true;
                             return (
                               <div key={folder.name}>
-                                <button
+                                <motion.button
                                   type="button"
+                                  whileTap={{ scale: 0.985 }}
                                   onClick={() =>
                                     setOpenFolders((prev) => ({ ...prev, [folder.name]: !folderOpen }))
                                   }
@@ -371,38 +431,56 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                                     <Folder className="h-3.5 w-3.5 text-[#475569] shrink-0" />
                                     <span className="truncate">{folder.name}</span>
                                   </span>
-                                  {folderOpen ? (
+                                  <motion.span
+                                    animate={{ rotate: folderOpen ? 180 : 0 }}
+                                    transition={{ duration: 0.18 }}
+                                  >
                                     <ChevronDown className="h-3 w-3 text-slate-400" />
-                                  ) : (
-                                    <ChevronRight className="h-3 w-3 text-slate-400" />
-                                  )}
-                                </button>
+                                  </motion.span>
+                                </motion.button>
+                                <AnimatePresence initial={false}>
                                 {folderOpen && (
-                                  <div className="mt-0.5 space-y-0.5 pl-3">
+                                  <motion.div
+                                    initial={{ opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: 'auto' }}
+                                    exit={{ opacity: 0, height: 0 }}
+                                    transition={{ duration: 0.18, ease: ERP_EASE }}
+                                    className="overflow-hidden mt-0.5 space-y-0.5 pl-3"
+                                  >
                                     {folder.items.map((item) => {
                                       const active = pathname === item.href;
                                       return (
                                         <Link
                                           key={item.href}
                                           href={item.href}
-                                          className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] transition-colors ${
+                                          onClick={() => handleNavClick(item.href)}
+                                          className={`relative flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] transition-colors ${
                                             active
-                                              ? 'bg-[#f1f5f9] font-semibold text-[#0b63f6] dark:bg-slate-800 dark:text-blue-400'
+                                              ? 'font-semibold text-[#0b63f6] dark:text-blue-400'
                                               : 'text-[#334155] hover:bg-[#f8fafc] dark:text-slate-300 dark:hover:bg-slate-800/50'
                                           }`}
                                         >
-                                          <Check className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0b63f6]' : 'text-[#475569] dark:text-slate-400'}`} />
-                                          <span className="truncate">{item.name}</span>
+                                          {active && (
+                                            <motion.span
+                                              layoutId="erp-active-nav-pill"
+                                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                              className="absolute inset-0 rounded-md bg-[#f1f5f9] dark:bg-slate-800"
+                                            />
+                                          )}
+                                          <Check className={`relative z-10 h-3.5 w-3.5 shrink-0 ${active ? 'text-[#0b63f6]' : 'text-[#475569] dark:text-slate-400'}`} />
+                                          <span className="relative z-10 truncate">{item.name}</span>
                                         </Link>
                                       );
                                     })}
-                                  </div>
+                                  </motion.div>
                                 )}
+                                </AnimatePresence>
                               </div>
                             );
                           })}
-                        </div>
+                        </motion.div>
                       )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}
@@ -512,16 +590,17 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 flex h-14 w-full items-center justify-between border-b border-[#e2e8f0] bg-white px-4 dark:border-zinc-800 dark:bg-black">
           {/* Left: Sidebar toggle, Home, Active Page Title */}
           <div className="flex items-center gap-2 min-w-0">
-            <button
+            <MotionButton
               type="button"
               onClick={() => setSidebarOpen((p) => !p)}
               title="Toggle Sidebar"
               className="flex h-8 w-8 items-center justify-center rounded-md text-[#475569] hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <PanelLeft className="h-4 w-4" />
-            </button>
+            </MotionButton>
             <Link
               href="/dashboard"
+              onClick={() => handleNavClick('/dashboard')}
               title="Dashboard Home"
               className="flex h-8 w-8 items-center justify-center rounded-md text-[#475569] hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
@@ -543,53 +622,77 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-8 w-full rounded-md border border-[#e2e8f0] bg-white pl-8 pr-3 text-xs text-[#0f172a] placeholder:text-slate-400 focus:border-[#0b63f6] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
+              <AnimatePresence>
               {searchableMenus.length > 0 && (
-                <div className="absolute left-0 top-9 z-40 w-full rounded-lg border border-[#e2e8f0] bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.15 }}
+                  className="absolute left-0 top-9 z-40 w-full rounded-lg border border-[#e2e8f0] bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                >
                   {searchableMenus.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => {
+                        setSearchQuery('');
+                        handleNavClick(item.href);
+                      }}
                       className="flex items-center gap-2 px-3 py-1.5 text-xs text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0b63f6] dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       <Check className="h-3 w-3 text-slate-400" />
                       <span className="truncate">{item.name}</span>
                     </Link>
                   ))}
-                </div>
+                </motion.div>
               )}
+              </AnimatePresence>
             </div>
 
             <Link
               href="/dashboard"
+              onClick={() => handleNavClick('/dashboard')}
               className="text-xs font-bold text-[#0b63f6] hover:underline whitespace-nowrap"
             >
               Regards ERP
             </Link>
 
-            <button
+            <MotionButton
               type="button"
               title="Notifications"
               className="relative flex h-8 w-8 items-center justify-center rounded-md text-[#475569] hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <Bell className="h-4 w-4" />
-            </button>
+            </MotionButton>
 
-            <button
+            <MotionButton
               type="button"
               onClick={toggleTheme}
               title="Toggle Light/Dark Theme"
               className="flex h-8 w-8 items-center justify-center rounded-md border border-[#e2e8f0] bg-[#f8fafc] text-[#475569] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+              <motion.span
+                key={isDarkMode ? 'sun' : 'moon'}
+                initial={{ rotate: -45, opacity: 0, scale: 0.7 }}
+                animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2 }}
+              >
+                {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </motion.span>
+            </MotionButton>
           </div>
         </header>
 
         {/* Main Workspace Body or 403 Forbidden Access Guard */}
         <main className="flex-1 bg-white p-5 sm:p-6 overflow-x-hidden dark:bg-black">
           {!isCurrentPathAuthorized ? (
-            <div className="flex min-h-[60vh] flex-col items-center justify-center text-center p-6">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.25 }}
+              className="flex min-h-[60vh] flex-col items-center justify-center text-center p-6"
+            >
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 shadow-inner">
                 <ShieldAlert className="h-9 w-9" />
               </div>
@@ -602,24 +705,34 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <div className="mt-5 flex items-center space-x-3">
                 <Link
                   href="/dashboard"
+                  onClick={() => handleNavClick('/dashboard')}
                   className="rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-2 text-xs font-semibold text-[#334155] shadow-2xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   Return to Dashboard
                 </Link>
                 <Link
                   href="/login"
+                  onClick={() => handleNavClick('/login')}
                   className="rounded-lg bg-[#0b63f6] px-4 py-2 text-xs font-bold text-white shadow hover:bg-[#0952cc]"
                 >
                   Switch to Super Admin
                 </Link>
               </div>
-            </div>
+            </motion.div>
           ) : (
-            children
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, ease: ERP_EASE }}
+            >
+              {children}
+            </motion.div>
           )}
         </main>
       </div>
       <ErpChatbot currentUser={currentUser} />
     </div>
+    </MotionConfig>
   );
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Users, Plus, Search, ShieldCheck, CreditCard, Phone, Mail } from 'lucide-react';
+import { Users, Plus, Search, ShieldCheck, CreditCard, Phone, Mail, Loader2 } from 'lucide-react';
+import { MotionButton, MotionCard, MotionTableRow, AnimatedModal } from '@/components/MotionPrimitives';
 
 export default function EmployeeDirectoryPage() {
   const [employees, setEmployees] = useState([
@@ -52,6 +53,7 @@ export default function EmployeeDirectoryPage() {
     },
   ]);
 
+  const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [empCode, setEmpCode] = useState('EMP-00118');
   const [empName, setEmpName] = useState('');
@@ -83,13 +85,17 @@ export default function EmployeeDirectoryPage() {
   });
 
   useEffect(() => {
-    if (typeof fetch !== 'function') return;
+    if (typeof fetch !== 'function') {
+      setIsLoading(false);
+      return;
+    }
     fetch('/api/erp?entity=employees')
       .then((r) => r.json())
       .then((json) => {
         if (json.data && json.data.length > 0) setEmployees(json.data.map(formatEmp));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
   }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -144,22 +150,28 @@ export default function EmployeeDirectoryPage() {
             <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
               HR Database
             </span>
+            {isLoading && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                <span>Syncing...</span>
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Manage worker service books, proximity RFID cards, salary structures, and department deployments.
           </p>
         </div>
 
-        <button
+        <MotionButton
           onClick={() => setIsModalOpen(true)}
           className="flex items-center space-x-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 shadow-sm"
         >
           <Plus className="h-4 w-4" />
           <span>Add Employee</span>
-        </button>
+        </MotionButton>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
+      <MotionCard className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
@@ -177,7 +189,7 @@ export default function EmployeeDirectoryPage() {
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {employees.map((e, idx) => (
-              <tr key={e.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+              <MotionTableRow key={e.id} index={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                 <td className="py-2.5 px-3 font-mono text-slate-400">{idx + 1}</td>
                 <td className="py-2.5 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{e.empCode}</td>
                 <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">{e.empName}</td>
@@ -197,15 +209,14 @@ export default function EmployeeDirectoryPage() {
                     {e.status}
                   </span>
                 </td>
-              </tr>
+              </MotionTableRow>
             ))}
           </tbody>
         </table>
-      </div>
+      </MotionCard>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+      <AnimatedModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md">
+          <div className="w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white border-b pb-2">
               Add New Employee Profile
             </h3>
@@ -291,17 +302,16 @@ export default function EmployeeDirectoryPage() {
                 </div>
               </div>
               <div className="flex justify-end space-x-2 pt-3">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="rounded border px-3 py-1.5">
+                <MotionButton type="button" onClick={() => setIsModalOpen(false)} className="rounded border px-3 py-1.5">
                   Cancel
-                </button>
-                <button type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
+                </MotionButton>
+                <MotionButton type="submit" className="rounded bg-blue-600 px-3 py-1.5 font-bold text-white">
                   Save Employee
-                </button>
+                </MotionButton>
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AnimatedModal>
     </div>
   );
 }

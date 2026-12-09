@@ -99,6 +99,11 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
     setLoading(true);
 
     try {
+      const history = messages
+        .filter((m) => m.id !== 'welcome-msg' && !m.id.startsWith('err-'))
+        .slice(-6)
+        .map((m) => ({ role: m.sender, text: m.text }));
+
       const res = await fetch('/api/erp-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -106,6 +111,7 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
           message: trimmed,
           role: currentUser.role,
           context: lastContext,
+          history,
         }),
       });
 
@@ -203,7 +209,7 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
 
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50/50 p-3.5 dark:bg-slate-950/40">
-            {messages.map((msg) => (
+            {messages.map((msg, msgIdx) => (
               <div
                 key={msg.id}
                 className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
@@ -220,6 +226,25 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
                   ) : (
                     <div className="space-y-2">
                       <div>{renderFormattedText(msg.text)}</div>
+
+                      {/* Compact KPI Metrics */}
+                      {msg.payload?.metrics && msg.payload.metrics.length > 0 && (
+                        <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                          {msg.payload.metrics.map((m, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-lg bg-slate-50 px-2 py-1 dark:bg-slate-800/70"
+                            >
+                              <div className="text-[9px] font-medium text-slate-500 dark:text-slate-400">
+                                {m.label}
+                              </div>
+                              <div className="text-[11px] font-extrabold text-slate-900 dark:text-white">
+                                {m.value}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       {/* Exact DB Rows (compact) */}
                       {msg.payload?.rows && msg.payload.rows.length > 0 && (
@@ -264,6 +289,25 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
                           ))}
                         </div>
                       )}
+
+                      {/* Contextual Follow-up Suggestions on latest assistant message */}
+                      {msgIdx === messages.length - 1 &&
+                        msg.payload?.suggestions &&
+                        msg.payload.suggestions.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {msg.payload.suggestions.map((sug) => (
+                              <button
+                                key={sug}
+                                type="button"
+                                disabled={loading}
+                                onClick={() => sendMessage(sug)}
+                                className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                              >
+                                {sug}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                     </div>
                   )}
                 </div>

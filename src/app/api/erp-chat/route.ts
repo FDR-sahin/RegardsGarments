@@ -8,6 +8,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const message = typeof body?.message === 'string' ? body.message : '';
     const lastContext = body?.context && typeof body.context === 'object' ? body.context : null;
+    const history = Array.isArray(body?.history) ? body.history : undefined;
 
     if (!message.trim()) {
       return NextResponse.json(
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await answerFromErpDatabase(message, lastContext);
+    const result = await answerFromErpDatabase(message, lastContext, history);
     return NextResponse.json({ data: result });
   } catch (error) {
     console.error('ERP Chat API Error:', error);

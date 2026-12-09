@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
     const history = Array.isArray(body?.history) ? body.history : undefined;
     const role = typeof body?.role === 'string' ? body.role : 'SUPERADMIN';
     const username = typeof body?.username === 'string' ? body.username : role;
+    const currentPath = typeof body?.currentPath === 'string' ? body.currentPath : undefined;
 
     if (mode === 'greeting') {
       const greeting = await buildProactiveGreeting(
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if user issued an actionable command or is replying to an awaiting slot
-    const planned = await planAgentAction(message, username, role, lastContext);
+    const planned = await planAgentAction(message, username, role, lastContext, currentPath);
     if (planned.handled && planned.response) {
       return NextResponse.json({
         data: {
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const result = await answerFromErpDatabase(message, lastContext, history);
+    const result = await answerFromErpDatabase(message, lastContext, history, currentPath);
     return NextResponse.json({ data: result });
   } catch (error) {
     console.error('ERP Chat API Error:', error);

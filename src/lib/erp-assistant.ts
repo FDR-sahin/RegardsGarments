@@ -1502,7 +1502,8 @@ async function optionalLlmFallback(
 export async function answerFromErpDatabase(
   rawQuery: string,
   lastContext?: ErpChatContext | null,
-  history?: ErpChatHistoryItem[]
+  history?: ErpChatHistoryItem[],
+  currentPath?: string
 ): Promise<ErpChatResponse> {
   const query = rawQuery.trim();
   const now = new Date();
@@ -1982,13 +1983,63 @@ export async function answerFromErpDatabase(
   const llmAnswer = await optionalLlmFallback(query, db, history, timestamp);
   if (llmAnswer) return llmAnswer;
 
-  // 7. Helpful Guided Out-of-Scope / Clarification Response
+  // 7. Helpful Page-Aware Guided Fallback
+  const pathLower = (currentPath || '').toLowerCase();
+  if (pathLower.includes('/buyers')) {
+    return {
+      answer:
+        `Apni ekhon **Buyer Setup** page-e achen — bolun Buyer-der list/email dekhte chan naki notun Buyer add korbo? ` +
+        `(Sample try korte bolun: *"Dummy buyer add koro"* ba *"Buyer der name o gmail dao"*)`,
+      sources: [],
+      suggestions: ['Dummy buyer add koro', 'Buyer der name o gmail dao', 'Koto ta buyer ase?'],
+      links: [{ label: 'Buyer Master', href: '/merchandising/buyers' }],
+      outOfScope: true,
+      context: lastContext || { topic: 'buyers' },
+      timestamp,
+    };
+  }
+  if (pathLower.includes('/purchase-orders')) {
+    return {
+      answer:
+        `Apni ekhon **Purchase Order** page-e achen — order report dekhte ba notun PO add korte bolun (jemon *"Dummy order add koro"* ba *"Total PO value koto?"*).`,
+      sources: [],
+      suggestions: ['Dummy order add koro', 'Ajke koyta order asche?', 'Highest value PO konta?'],
+      links: [{ label: 'Purchase Orders', href: '/merchandising/purchase-orders' }],
+      outOfScope: true,
+      context: lastContext || { topic: 'orders' },
+      timestamp,
+    };
+  }
+  if (pathLower.includes('/accounting')) {
+    return {
+      answer:
+        `Apni ekhon **Accounting & Finance** section-e achen — bolun *"Accounting summary dekhaw"* ba *"25000 taka DESCO utility bill"*.`,
+      sources: [],
+      suggestions: ['Accounting summary dekhaw', 'Dummy voucher add koro', 'Export L/C status dekhaw'],
+      links: [{ label: 'Accounting Overview', href: '/accounting/overview' }],
+      outOfScope: true,
+      context: lastContext || { topic: 'accounting' },
+      timestamp,
+    };
+  }
+  if (pathLower.includes('/payroll') || pathLower.includes('/hr')) {
+    return {
+      answer:
+        `Apni ekhon **HR & Payroll** section-e achen — bolun *"Pending leave approve koro"*, *"Salary sheet dekhaw"*, ba *"Ke absent?"*.`,
+      sources: [],
+      suggestions: ['Pending leave approve kore dao', 'Salary sheet dekhaw', 'Ke absent?'],
+      outOfScope: true,
+      context: lastContext || { topic: 'employees' },
+      timestamp,
+    };
+  }
+
   return {
     answer:
       `Dukkhito, ami thik bujhte parini ba eti **RegardsGarmentsERP** database-er baire. ` +
       `Apni **Buyer (name/gmail/contact), Supplier/Work Order, Purchase Order/Sale/Shipment, Style/BOM/Costing, Production/Line/Finishing, Employee/Salary, Attendance, Leave, Manpower** ba **Master Settings** niye proshno korun.`,
     sources: [],
-    suggestions: ['ERP overview dekhaw', 'Buyer der name o gmail dao', 'Koto jon employee ase?'],
+    suggestions: ['ERP overview dekhaw', 'Buyer der name o gmail dao', 'Dummy buyer add koro'],
     outOfScope: true,
     context: lastContext || undefined,
     timestamp,

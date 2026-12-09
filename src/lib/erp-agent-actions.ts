@@ -273,6 +273,47 @@ export async function buildProactiveGreeting(
   };
 }
 
+const DUMMY_BUYER_PRESETS = [
+  { code: 'NORDIC', name: 'NORDIC KNITS LTD.', email: 'buying@nordicknits.se', country: 'Sweden' },
+  { code: 'APEX', name: 'APEX APPAREL LTD.', email: 'orders@apexapparel.co.uk', country: 'United Kingdom' },
+  { code: 'URBAN', name: 'URBAN WEARS GMBH', email: 'sourcing@urbanwears.de', country: 'Germany' },
+  { code: 'ATLANTIC', name: 'ATLANTIC TEXTILE INC.', email: 'merchandiser@atlantictextile.com', country: 'USA' },
+  { code: 'METRO', name: 'METRO FASHION CO.', email: 'import@metrofashion.fr', country: 'France' },
+];
+
+async function buildDummyBuyerPlan(): Promise<PendingAgentAction> {
+  const existing = await prisma.buyer.findMany({ select: { code: true, name: true } });
+  const existingCodes = new Set(existing.map((b) => b.code.toUpperCase()));
+  const preset = DUMMY_BUYER_PRESETS.find((p) => !existingCodes.has(p.code));
+  const suffix = String(Date.now()).slice(-4);
+  const picked = preset || {
+    code: `DEMO${suffix}`,
+    name: `DEMO FASHION ${suffix} LTD.`,
+    email: `orders.demo${suffix}@example.com`,
+    country: 'Germany',
+  };
+
+  return {
+    id: `act-${Date.now()}`,
+    actionType: 'CREATE_BUYER',
+    title: 'Register New Buyer (Sample Data)',
+    riskLevel: 'low',
+    summary: `Add sample buyer ${picked.name} (${picked.code}) to Buyer Master.`,
+    fields: [
+      { label: 'Buyer Code', value: picked.code },
+      { label: 'Legal Name', value: picked.name },
+      { label: 'Country', value: picked.country },
+      { label: 'Email', value: picked.email },
+    ],
+    payload: {
+      code: picked.code,
+      name: picked.name,
+      email: picked.email,
+      country: picked.country,
+    },
+  };
+}
+
 function isWriteCommandVerb(norm: string): boolean {
   return /\b(approve|reject|create|add|entry|post|disburse|pay|generate|compute|receive|realize|send|pathao|pathan|reply|riply|banaw|banao|bano|dao|koro|kore|korun|chalaw|run|scan)\b/i.test(
     norm
@@ -283,12 +324,15 @@ export async function planAgentAction(
   rawQuery: string,
   actorUsername: string,
   actorRole: string,
-  lastContext?: ErpChatContext | null
+  lastContext?: ErpChatContext | null,
+  currentPath?: string
 ): Promise<{ handled: boolean; response?: ErpChatResponse; pendingAction?: PendingAgentAction }> {
   const query = rawQuery.trim();
   const norm = normalizeQueryText(query);
   const rawLower = query.toLowerCase();
   const text = `${rawLower} ${norm}`;
+  const pathLower = (currentPath || '').toLowerCase();
+  const isDummyRequest = /\b(dummy|sample|demo|test)\b/i.test(text);
   const timestamp = new Date().toISOString();
 
   // 0a. Multi-turn slot filling resolution (ONLY if user is actually answering the prompt, not asking a new question!)
@@ -315,27 +359,31 @@ export async function planAgentAction(
     let slotPlanned: PendingAgentAction | null = null;
 
     if (slot.actionType === 'CREATE_BUYER') {
-      const emailMatch = rawQuery.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-      const cleanName = query
-        .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '')
-        .replace(/\b(email|mail|gmail|code|name)\b/gi, '')
-        .replace(/[,:]/g, ' ')
-        .trim();
-      if (cleanName.length >= 2) {
-        const code = cleanName.split(/\s+/)[0].toUpperCase();
-        slotPlanned = {
-          id: `act-${Date.now()}`,
-          actionType: 'CREATE_BUYER',
-          title: 'Register New Buyer',
-          riskLevel: 'low',
-          summary: `Add buyer ${cleanName} (${code}) to Buyer Master.`,
-          fields: [
-            { label: 'Buyer Code', value: code },
-            { label: 'Legal Name', value: cleanName },
-            { label: 'Email', value: emailMatch?.[0] || 'Not provided' },
-          ],
-          payload: { code, name: cleanName, email: emailMatch?.[0] || null },
-        };
+      if (isDummyRequest) {
+        slotPlanned = await buildDummyBuyerPlan();
+      } else {
+        const emailMatch = rawQuery.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+        const cleanName = query
+          .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '')
+          .replace(/\b(email|mail|gmail|code|name|apni|ekta|akta|niye|kore|koro|dao|din|add|buyer|data)\b/gi, '')
+          .replace(/[,:]/g, ' ')
+          .trim();
+        if (cleanName.length >= 2) {
+          const code = cleanName.split(/\s+/)[0].toUpperCase();
+          slotPlanned = {
+            id: `act-${Date.now()}`,
+            actionType: 'CREATE_BUYER',
+            title: 'Register New Buyer',
+            riskLevel: 'low',
+            summary: `Add buyer ${cleanName} (${code}) to Buyer Master.`,
+            fields: [
+              { label: 'Buyer Code', value: code },
+              { label: 'Legal Name', value: cleanName },
+              { label: 'Email', value: emailMatch?.[0] || 'Not provided' },
+            ],
+            payload: { code, name: cleanName, email: emailMatch?.[0] || null },
+          };
+        }
       }
     } else if (slot.actionType === 'POST_VOUCHER') {
       const amtMatch = rawQuery.match(/([0-9,]+)/);
@@ -622,12 +670,16 @@ export async function planAgentAction(
   }
 
   // 4. Post Accounting Voucher
-  else if (/\b(voucher|bill|expense)\b/i.test(text) && /\b(post|create|add|entry|dao|koro)\b/i.test(text)) {
+  else if (
+    (/\b(voucher|bill|expense)\b/i.test(text) || pathLower.includes('/accounting/vouchers')) &&
+    /\b(post|create|add|entry|dao|koro)\b/i.test(text) &&
+    !/\b(buyer|po|order|leave|manpower|salary)\b/i.test(text)
+  ) {
     const amtMatch = rawQuery.match(/([0-9,]+)\s*(?:taka|tk|bdt|\$)?/i);
-    const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : 0;
+    const amount = amtMatch ? Number(amtMatch[1].replace(/,/g, '')) : isDummyRequest ? 25000 : 0;
     if (amount > 0) {
       const isReceipt = /\b(receipt|receive|income|joma)\b/i.test(text);
-      const isUtility = /\b(desco|titas|utility|electric|gas|boiler|rent)\b/i.test(rawLower);
+      const isUtility = /\b(desco|titas|utility|electric|gas|boiler|rent)\b/i.test(rawLower) || isDummyRequest;
       const isFabric = /\b(fabric|knit|yarn|dyeing|trims|supplier)\b/i.test(rawLower);
       const accountCode = isReceipt ? '4001' : isFabric ? '5001' : isUtility ? '5201' : '5201';
       const partyName = isUtility ? 'DESCO / Utility Provider' : isFabric ? 'Fabric Supplier' : 'Factory Expense Party';
@@ -635,14 +687,14 @@ export async function planAgentAction(
       planned = {
         id: `act-${Date.now()}`,
         actionType: 'POST_VOUCHER',
-        title: `Post ${isReceipt ? 'Receipt' : 'Payment'} Voucher`,
+        title: `Post ${isReceipt ? 'Receipt' : 'Payment'} Voucher${isDummyRequest ? ' (Sample Data)' : ''}`,
         riskLevel: 'high',
         summary: `Post ৳${amount.toLocaleString()} ${isReceipt ? 'Receipt' : 'Payment'} voucher to General Ledger.`,
         fields: [
           { label: 'Type', value: isReceipt ? 'Receipt (RV)' : 'Payment (PV)' },
           { label: 'GL Code', value: accountCode },
           { label: 'Amount', value: `৳${amount.toLocaleString()}` },
-          { label: 'Narration', value: query.slice(0, 80) },
+          { label: 'Narration', value: isDummyRequest ? 'Sample Factory Utility Expense' : query.slice(0, 80) },
         ],
         payload: {
           voucherType: isReceipt ? 'Receipt' : 'Payment',
@@ -650,7 +702,7 @@ export async function planAgentAction(
           partyType: isUtility ? 'Utility' : isFabric ? 'Supplier' : 'Buyer',
           partyName,
           amount,
-          narration: query,
+          narration: isDummyRequest ? 'Sample Factory Utility Expense' : query,
         },
       };
     } else {
@@ -660,9 +712,9 @@ export async function planAgentAction(
           answer:
             `Oboshshoi! Voucher post korar jonno koto taka ebong kiser bill seta bolun — jemon:\n` +
             `• \`25000 taka DESCO utility bill\`\n` +
-            `• \`50000 taka Square Knit fabric bill\``,
+            `• \`dummy voucher add koro\``,
           sources: ['AiAgentPlanner'],
-          suggestions: ['25000 taka DESCO utility bill', '50000 taka fabric bill', 'Cancel'],
+          suggestions: ['25000 taka DESCO utility bill', 'Dummy voucher add koro', 'Cancel'],
           context: {
             topic: 'accounting',
             awaitingSlot: { actionType: 'POST_VOUCHER', step: 'details', collected: {} },
@@ -674,7 +726,11 @@ export async function planAgentAction(
   }
 
   // 5. Create Purchase Order
-  else if (/\b(po|order)\b/i.test(text) && /\b(create|add|entry|new|notun|koro|dao)\b/i.test(text)) {
+  else if (
+    (/\b(po|order)\b/i.test(text) || pathLower.includes('/purchase-orders')) &&
+    /\b(create|add|entry|new|notun|koro|dao)\b/i.test(text) &&
+    !/\b(buyer|leave|manpower|salary|voucher)\b/i.test(text)
+  ) {
     const poMatch = rawQuery.match(/\b(PO-\d{4}-\d+)\b/i);
     const qtyMatch = rawQuery.match(/([0-9,]+)\s*(?:pcs|pc|piece|pieces)/i);
     const rateMatch = rawQuery.match(/(?:rate|price|fob|\$)\s*([0-9]+(?:\.[0-9]+)?)/i);
@@ -685,7 +741,7 @@ export async function planAgentAction(
     const styles = await prisma.style.findMany();
     const matchedStyle = styles.find((s) => s.buyerId === matchedBuyer?.id) || styles[0];
 
-    if (matchedBuyer && matchedStyle && (poMatch || qtyMatch)) {
+    if (matchedBuyer && matchedStyle && (poMatch || qtyMatch || isDummyRequest)) {
       const poNo = poMatch ? poMatch[1].toUpperCase() : `PO-2026-${String(Math.floor(500 + Math.random() * 499))}`;
       const orderQty = qtyMatch ? Number(qtyMatch[1].replace(/,/g, '')) : 5000;
       const unitPrice = rateMatch ? Number(rateMatch[1]) : matchedStyle.fobPrice || 3.5;
@@ -693,7 +749,7 @@ export async function planAgentAction(
       planned = {
         id: `act-${Date.now()}`,
         actionType: 'CREATE_PO',
-        title: 'Create Purchase Order (PO)',
+        title: `Create Purchase Order (PO)${isDummyRequest ? ' (Sample Data)' : ''}`,
         riskLevel: 'medium',
         summary: `Create ${poNo} for ${matchedBuyer.name} (${orderQty.toLocaleString()} Pcs @ $${unitPrice.toFixed(2)}).`,
         fields: [
@@ -719,9 +775,9 @@ export async function planAgentAction(
           answer:
             `Purchase Order entry-r jonno kon Buyer ebong koto Pcs order seta bolun — jemon:\n` +
             `• \`AURORA 5000 pcs rate 3.60\`\n` +
-            `• \`ZENITH 10000 pcs\``,
+            `• \`dummy order add koro\``,
           sources: ['AiAgentPlanner'],
-          suggestions: ['AURORA 5000 pcs rate 3.60', 'ZENITH 8000 pcs', 'Cancel'],
+          suggestions: ['AURORA 5000 pcs rate 3.60', 'Dummy order add koro', 'Cancel'],
           context: {
             topic: 'orders',
             awaitingSlot: { actionType: 'CREATE_PO', step: 'details', collected: {} },
@@ -732,44 +788,54 @@ export async function planAgentAction(
     }
   }
 
-  // 6. Create Buyer
-  else if (/\b(buyer)\b/i.test(text) && /\b(create|add|entry|new|notun|koro|dao)\b/i.test(text) && !/\bgmail|email|name|list|koyta\b/i.test(text)) {
-    const emailMatch = rawQuery.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-    const codeMatch = rawQuery.match(/code\s*[:=]?\s*([A-Za-z0-9_-]+)/i);
-    const nameMatch = rawQuery.match(/(?:buyer|add|name|notun)\s+(?:buyer\s+)?(?:add\s+koro\s+)?[:=]?\s*([A-Za-z0-9\s.&'-]{2,40}?)(?:,|\bcode\b|\bemail\b|\bcountry\b|$)/i);
-    const buyerName = (nameMatch?.[1] || '').replace(/\b(add|create|koro|dao|notun|new)\b/gi, '').trim();
-    if (buyerName.length >= 2) {
-      const code = (codeMatch?.[1] || buyerName.split(' ')[0]).toUpperCase();
-      planned = {
-        id: `act-${Date.now()}`,
-        actionType: 'CREATE_BUYER',
-        title: 'Register New Buyer',
-        riskLevel: 'low',
-        summary: `Add buyer ${buyerName} (${code}) to Buyer Master.`,
-        fields: [
-          { label: 'Buyer Code', value: code },
-          { label: 'Legal Name', value: buyerName },
-          { label: 'Email', value: emailMatch?.[0] || 'Not provided' },
-        ],
-        payload: { code, name: buyerName, email: emailMatch?.[0] || null },
-      };
+  // 6. Create Buyer (also catches voice commands while user is on /merchandising/buyers)
+  else if (
+    (/\b(buyer)\b/i.test(text) || (pathLower.includes('/buyers') && !/\b(po|order|style|leave|salary|voucher|manpower)\b/i.test(text))) &&
+    /\b(create|add|entry|new|notun|koro|kore|korun|dao)\b/i.test(text) &&
+    !/\bgmail|email|list|koyta\b/i.test(text)
+  ) {
+    if (isDummyRequest) {
+      planned = await buildDummyBuyerPlan();
     } else {
-      return {
-        handled: true,
-        response: {
-          answer:
-            `Notun Buyer add korte chaile Buyer-er **Name** (ebong chaile **Email**) likhun — jemon:\n` +
-            `• \`H&M Sweden, orders@hm.com\`\n` +
-            `• \`Zara Spain, buying@zara.es\``,
-          sources: ['AiAgentPlanner'],
-          suggestions: ['H&M Sweden, orders@hm.com', 'Zara Spain, buying@zara.es', 'Cancel'],
-          context: {
-            topic: 'buyers',
-            awaitingSlot: { actionType: 'CREATE_BUYER', step: 'details', collected: {} },
+      const emailMatch = rawQuery.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+      const codeMatch = rawQuery.match(/code\s*[:=]?\s*([A-Za-z0-9_-]+)/i);
+      const nameMatch = rawQuery.match(/(?:buyer|add|name|notun)\s+(?:buyer\s+)?(?:add\s+koro\s+)?[:=]?\s*([A-Za-z0-9\s.&'-]{2,40}?)(?:,|\bcode\b|\bemail\b|\bcountry\b|$)/i);
+      const buyerName = (nameMatch?.[1] || '')
+        .replace(/\b(add|create|koro|kore|korun|dao|din|notun|new|apni|ekta|akta|niye|data|buyer)\b/gi, '')
+        .trim();
+      if (buyerName.length >= 2) {
+        const code = (codeMatch?.[1] || buyerName.split(' ')[0]).toUpperCase();
+        planned = {
+          id: `act-${Date.now()}`,
+          actionType: 'CREATE_BUYER',
+          title: 'Register New Buyer',
+          riskLevel: 'low',
+          summary: `Add buyer ${buyerName} (${code}) to Buyer Master.`,
+          fields: [
+            { label: 'Buyer Code', value: code },
+            { label: 'Legal Name', value: buyerName },
+            { label: 'Email', value: emailMatch?.[0] || 'Not provided' },
+          ],
+          payload: { code, name: buyerName, email: emailMatch?.[0] || null },
+        };
+      } else {
+        return {
+          handled: true,
+          response: {
+            answer:
+              `Notun Buyer add korte chaile Buyer-er **Name** (ebong chaile **Email**) likhun, othoba \`dummy buyer add koro\` bolun:\n` +
+              `• \`H&M Sweden, orders@hm.com\`\n` +
+              `• \`Dummy buyer add koro\``,
+            sources: ['AiAgentPlanner'],
+            suggestions: ['Dummy buyer add koro', 'H&M Sweden, orders@hm.com', 'Zara Spain, buying@zara.es'],
+            context: {
+              topic: 'buyers',
+              awaitingSlot: { actionType: 'CREATE_BUYER', step: 'details', collected: {} },
+            },
+            timestamp,
           },
-          timestamp,
-        },
-      };
+        };
+      }
     }
   }
 

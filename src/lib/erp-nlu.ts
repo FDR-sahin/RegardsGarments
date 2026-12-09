@@ -124,10 +124,10 @@ export interface ParsedQuery {
 
 // Bengali Unicode -> Banglish/English canonical phrases
 const BENGALI_UNICODE_MAP: Array<[RegExp, string]> = [
-  [/বায়ারদের|বায়ারের|বায়ার|বাইয়ার|বেয়ার|ভায়ার|ক্রেতা|ক্লায়েন্ট|গ্রাহক/g, ' buyer '],
+  [/বায়ারদের|বায়ারের|বায়ার|বাইয়ার|বেয়ার|ভায়ার|আয়ার|আয়ের|মায়ার|তায়ার|ক্রেতা|ক্লায়েন্ট|গ্রাহক/g, ' buyer '],
   [/সাপ্লায়ারদের|সাপ্লায়ার|সাপ্লাইয়ার|সরবরাহকারী|ভেন্ডর/g, ' supplier '],
   [/এজেন্ট/g, ' agent '],
-  [/অর্ডারগুলো|অর্ডারগুলা|অর্ডারের|অর্ডার|অডার/g, ' order '],
+  [/অর্ডারগুলো|অর্ডারগুলা|অর্ডারের|অর্ডার|অডার|আদার/g, ' order '],
   [/বিক্রি|বিক্রয়|সেল|আয়|টার্নওভার/g, ' sale '],
   [/টাকা|টাকার/g, ' taka '],
   [/ডলার/g, ' dollar '],
@@ -161,7 +161,9 @@ const BENGALI_UNICODE_MAP: Array<[RegExp, string]> = [
   [/ম্যানপাওয়ার|জনবল/g, ' manpower '],
   [/অ্যাপ্রুভাল|অনুমোদন|অ্যাপ্রুভ|এপ্রুভ/g, ' approval '],
   [/অ্যাড|এড|যোগ|যুক্ত|তৈরি|বানাও|বানান|নতুন/g, ' add '],
-  [/করো|করেন|করুন/g, ' koro '],
+  [/ডামি|সামি|দামি|স্যাম্পল|টেস্ট|ডেমো|নমুনা|যেকোনো|যে কোনো/g, ' dummy '],
+  [/ডাটা|ডেটা/g, ' data '],
+  [/করো|করেন|করুন|করে/g, ' koro '],
   [/সিজন/g, ' season '],
   [/ব্র্যান্ড/g, ' brand '],
   [/রঙ|কালার/g, ' color '],
@@ -245,7 +247,8 @@ function transliterateRemainingBengali(input: string): string {
 const PHRASE_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(e-?mail|g-?mail|gmails|gamil|gmaill|gmal|emil|emial|imail|mail\s*id|email\s*id|mail\s*address|emails|mails)\b/g, 'email'],
   [/\b(phn|fon|fone|mbl|mob|nmbr|numbr|nombor|nambar|cell\s*no|phone\s*no|mobile\s*no|contact\s*no|telephone|tel|whatsapp|phones|numbers)\b/g, 'phone'],
-  [/\b(buyar|byer|bayer|bayers|byers|buyers|buyerder|buyer-der|buyerer|buyer-er|buyergulo|buyergula|buyer-gulo|baiyar|bayar|beyar|bhayar|kroykari|kreta)\b/g, 'buyer'],
+  [/\b(buyar|byer|bayer|bayers|byers|buyers|buyerder|buyer-der|buyerer|buyer-er|buyergulo|buyergula|buyer-gulo|baiyar|bayar|beyar|bhayar|ayar|ayer|kroykari|kreta)\b/g, 'buyer'],
+  [/\b(dummy|sami|dami|sample|demo|test\s*data|fake|random|jekono)\b/g, 'dummy'],
   [/\b(massage|messege|msg|messages|massages|riply|replies)\b/g, 'message'],
   [/\b(client|clients|customer|customers|clientder|customerder)\b/g, 'buyer'],
   [/\b(supplyer|supplyers|suplier|supliers|saplayer|saplayers|suplyer|supliyer|suppliers|supplierder|supplier-der|suppliergula|suppliergulo|vendor|vendors|vendorder|sorborahokari|bepari)\b/g, 'supplier'],

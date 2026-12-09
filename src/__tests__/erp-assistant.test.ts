@@ -196,4 +196,36 @@ describe('RegardsGarmentsERP NLU & Database Assistant', () => {
     expect(msgPlan.pendingAction?.actionType).toBe('SEND_BUYER_MESSAGE');
     expect(msgPlan.pendingAction?.fields.some((f) => f.value.includes('purchasing@aurora.fr'))).toBe(true);
   });
+
+  test('18. Handles Bangla ASR homophones ("সামি ডাটা ... আয়ার অ্যাড"), dummy buyer preset, and page-aware context', async () => {
+    // Exact voice transcript from user's screenshot:
+    // "আপনি একটা সামি ডাটা নিয়ে একটা আয়ার অ্যাড করে দিন"
+    const asrDummyPlan = await planAgentAction(
+      'আপনি একটা সামি ডাটা নিয়ে একটা আয়ার অ্যাড করে দিন',
+      'SUPERADMIN',
+      'SUPERADMIN',
+      null,
+      '/merchandising/buyers'
+    );
+    expect(asrDummyPlan.handled).toBe(true);
+    expect(asrDummyPlan.pendingAction?.actionType).toBe('CREATE_BUYER');
+    expect(asrDummyPlan.pendingAction?.title).toContain('Sample Data');
+    expect(asrDummyPlan.pendingAction?.payload.code).toBeTruthy();
+
+    // Even without "buyer" word, being on /merchandising/buyers + "ekta sample add koro" resolves to CREATE_BUYER
+    const pageAwarePlan = await planAgentAction(
+      'ekta sample add kore din',
+      'SUPERADMIN',
+      'SUPERADMIN',
+      null,
+      '/merchandising/buyers'
+    );
+    expect(pageAwarePlan.handled).toBe(true);
+    expect(pageAwarePlan.pendingAction?.actionType).toBe('CREATE_BUYER');
+
+    // Page-aware guidance on /merchandising/buyers replaces the repetitive generic fallback
+    const pageGuidance = await answerFromErpDatabase('xyz unknown phrase', null, undefined, '/merchandising/buyers');
+    expect(pageGuidance.answer).toContain('Buyer Setup');
+    expect(pageGuidance.suggestions?.some((s) => s.includes('Dummy buyer'))).toBe(true);
+  });
 });

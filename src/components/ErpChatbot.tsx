@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Bot,
   MessageSquare,
@@ -80,6 +81,7 @@ function renderFormattedText(text: string) {
 }
 
 export default function ErpChatbot({ currentUser }: { currentUser: UserSession }) {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -220,6 +222,7 @@ export default function ErpChatbot({ currentUser }: { currentUser: UserSession }
           message: trimmed,
           role: currentUser.role,
           username: currentUser.username,
+          currentPath: pathname,
           context: lastContext,
           history,
         }),

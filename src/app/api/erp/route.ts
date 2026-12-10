@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { isEntityWriteAuthorized, requireApiSession, safeApiError } from '@/lib/api-guard';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  const guard = requireApiSession(req);
+  if (!guard.ok) return guard.response;
+
   const entity = req.nextUrl.searchParams.get('entity');
   try {
     switch (entity) {
@@ -137,15 +141,27 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Unknown entity' }, { status: 400 });
     }
   } catch (error) {
-    console.error('ERP GET API Error:', error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return safeApiError(error, 'Failed to fetch ERP records.');
   }
 }
 
 export async function POST(req: NextRequest) {
+  const guard = requireApiSession(req);
+  if (!guard.ok) return guard.response;
+
   try {
     const body = await req.json();
-    const { entity, data } = body;
+    const { entity, data } = body || {};
+    if (!entity || typeof entity !== 'string' || !data || typeof data !== 'object') {
+      return NextResponse.json({ error: 'Valid entity and data payload are required.' }, { status: 400 });
+    }
+
+    if (!isEntityWriteAuthorized(guard.session.role, entity)) {
+      return NextResponse.json(
+        { error: `Forbidden: Role ${guard.session.role} cannot mutate '${entity}'.` },
+        { status: 403 }
+      );
+    }
 
     switch (entity) {
       case 'buyer': {
@@ -531,34 +547,40 @@ export async function POST(req: NextRequest) {
       }
 
       case 'realizeLc': {
-        const existing = await prisma.exportLcInvoice.findUnique({ where: { id: String(data.id) } });
-        if (!existing) return NextResponse.json({ error: 'L/C not found' }, { status: 404 });
         const addUsd = Number(data.amountUsd || 0);
-        const nextRealized = Math.min(existing.lcValue, existing.realizedAmount + addUsd);
-        const nextStatus = nextRealized >= existing.lcValue ? 'Realized' : 'Partial';
-        const updatedLc = await prisma.exportLcInvoice.update({
-          where: { id: existing.id },
-          data: { realizedAmount: nextRealized, status: nextStatus },
-        });
-        const salesHead = await prisma.accountHead.findUnique({ where: { code: '4001' } });
-        if (salesHead && addUsd > 0) {
-          const count = await prisma.accountingVoucher.count();
-          await prisma.accountingVoucher.create({
-            data: {
-              voucherNo: `RV-2026-${String(count + 1).padStart(4, '0')}`,
-              voucherType: 'Receipt',
-              accountId: salesHead.id,
-              contraAccount: 'DBBL Corporate Bank A/C',
-              partyType: 'Buyer',
-              partyName: existing.buyerName,
-              referenceNo: existing.lcNo,
-              amount: Math.round(addUsd * 120), // USD to BDT equivalent at 120 BDT/USD
-              drCr: 'Credit',
-              narration: `Export L/C realization $${addUsd.toLocaleString()} (${existing.invoiceNo})`,
-              status: 'Posted',
-            },
-          });
+        if (!Number.isFinite(addUsd) || addUsd <= 0) {
+          return NextResponse.json({ error: 'Valid positive USD amount is required.' }, { status: 400 });
         }
+        const updatedLc = await prisma.$transaction(async (tx) => {
+          const existing = await tx.exportLcInvoice.findUnique({ where: { id: String(data.id) } });
+          if (!existing) throw Object.assign(new Error('Not found'), { code: 'P2025' });
+          const nextRealized = Math.min(existing.lcValue, existing.realizedAmount + addUsd);
+          const nextStatus = nextRealized >= existing.lcValue ? 'Realized' : 'Partial';
+          const lc = await tx.exportLcInvoice.update({
+            where: { id: existing.id },
+            data: { realizedAmount: nextRealized, status: nextStatus },
+          });
+          const salesHead = await tx.accountHead.findUnique({ where: { code: '4001' } });
+          if (salesHead && addUsd > 0) {
+            const count = await tx.accountingVoucher.count();
+            await tx.accountingVoucher.create({
+              data: {
+                voucherNo: `RV-2026-${String(count + 1).padStart(4, '0')}`,
+                voucherType: 'Receipt',
+                accountId: salesHead.id,
+                contraAccount: 'DBBL Corporate Bank A/C',
+                partyType: 'Buyer',
+                partyName: existing.buyerName,
+                referenceNo: existing.lcNo,
+                amount: Math.round(addUsd * 120),
+                drCr: 'Credit',
+                narration: `Export L/C realization $${addUsd.toLocaleString()} (${existing.invoiceNo})`,
+                status: 'Posted',
+              },
+            });
+          }
+          return lc;
+        });
         return NextResponse.json({ data: updatedLc });
       }
 
@@ -635,35 +657,40 @@ export async function POST(req: NextRequest) {
 
       case 'payPayrollRun': {
         const monthKey = String(data.monthKey);
-        const runs = await prisma.payrollRun.findMany({ where: { monthKey } });
-        if (runs.length === 0) {
+        const updated = await prisma.$transaction(async (tx) => {
+          const runs = await tx.payrollRun.findMany({ where: { monthKey } });
+          if (runs.length === 0) {
+            return null;
+          }
+          await tx.payrollRun.updateMany({
+            where: { monthKey },
+            data: { status: 'Paid' },
+          });
+          const totalNet = runs.reduce((s, r) => s + r.netPayable, 0);
+          const salaryHead = await tx.accountHead.findUnique({ where: { code: '5101' } });
+          if (salaryHead && totalNet > 0) {
+            const count = await tx.accountingVoucher.count();
+            await tx.accountingVoucher.create({
+              data: {
+                voucherNo: `PV-2026-${String(count + 1).padStart(4, '0')}`,
+                voucherType: 'Payment',
+                accountId: salaryHead.id,
+                contraAccount: 'DBBL Corporate Bank A/C',
+                partyType: 'Employee',
+                partyName: `Factory Staff & Workers (${runs.length} Emp)`,
+                referenceNo: `PAYROLL-${monthKey}`,
+                amount: totalNet,
+                drCr: 'Debit',
+                narration: `Monthly salary disbursement for ${monthKey} (${runs.length} employees)`,
+                status: 'Posted',
+              },
+            });
+          }
+          return tx.payrollRun.findMany({ where: { monthKey }, orderBy: { empCode: 'asc' } });
+        });
+        if (!updated) {
           return NextResponse.json({ error: 'No salary sheet found for this month' }, { status: 400 });
         }
-        await prisma.payrollRun.updateMany({
-          where: { monthKey },
-          data: { status: 'Paid' },
-        });
-        const totalNet = runs.reduce((s, r) => s + r.netPayable, 0);
-        const salaryHead = await prisma.accountHead.findUnique({ where: { code: '5101' } });
-        if (salaryHead && totalNet > 0) {
-          const count = await prisma.accountingVoucher.count();
-          await prisma.accountingVoucher.create({
-            data: {
-              voucherNo: `PV-2026-${String(count + 1).padStart(4, '0')}`,
-              voucherType: 'Payment',
-              accountId: salaryHead.id,
-              contraAccount: 'DBBL Corporate Bank A/C',
-              partyType: 'Employee',
-              partyName: `Factory Staff & Workers (${runs.length} Emp)`,
-              referenceNo: `PAYROLL-${monthKey}`,
-              amount: totalNet,
-              drCr: 'Debit',
-              narration: `Monthly salary disbursement for ${monthKey} (${runs.length} employees)`,
-              status: 'Posted',
-            },
-          });
-        }
-        const updated = await prisma.payrollRun.findMany({ where: { monthKey }, orderBy: { empCode: 'asc' } });
         return NextResponse.json({ data: updated });
       }
 
@@ -671,7 +698,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Unknown entity' }, { status: 400 });
     }
   } catch (error) {
-    console.error('ERP POST API Error:', error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return safeApiError(error, 'Failed to process ERP write operation.');
   }
 }

@@ -271,6 +271,24 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [pathname]);
 
+  // Periodically refresh short-lived JWT access token every 10 minutes while workspace is open
+  useEffect(() => {
+    if (pathname === '/login' || !authChecked || !currentUser) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch('/api/auth/refresh', { method: 'POST' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.user) {
+            setCurrentUser(json.user);
+            localStorage.setItem('rg_user', JSON.stringify(json.user));
+          }
+        }
+      } catch {}
+    }, 1000 * 60 * 10);
+    return () => clearInterval(interval);
+  }, [pathname, authChecked, currentUser]);
+
   const allAvailableRoles = useMemo(() => {
     const byCode = new Map<string, RoleDefinition>();
     for (const r of INITIAL_ROLES) byCode.set(r.code, r);

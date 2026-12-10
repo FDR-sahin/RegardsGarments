@@ -1,17 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  createSignedSessionToken,
+  applyAuthCookies,
+  createAccessToken,
   getSessionFromRequest,
-  isHttpsRequest,
+  REFRESH_COOKIE_NAME,
+  hashRefreshToken,
   resolveRoleName,
-  SESSION_COOKIE_NAME,
+  rotateRefreshToken,
 } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 import type { AppRole } from '@/lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const session = getSessionFromRequest(req);
+  let session = getSessionFromRequest(req);
+  let rotatedTokens: { accessToken: string; refreshToken: string } | null = null;
+
+  if (!session) {
+    const rawRefresh = req.cookies.get(REFRESH_COOKIE_NAME)?.value;
+    if (rawRefresh) {
+      const rotated = await rotateRefreshToken(rawRefresh);
+      if (rotated) {
+        rotatedTokens = { accessToken: rotated.accessToken, refreshToken: rotated.refreshToken };
+        session = getSessionFromRequest({
+          ...req,
+          cookies: req.cookies,
+          headers: new Headers({ authorization: `Bearer ${rotated.accessToken}` }),
+        } as NextRequest);
+      }
+    }
+  }
+
   if (!session) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
   }
@@ -31,23 +51,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Target roleCode is required.' }, { status: 400 });
     }
 
+    const nextRoleName = resolveRoleName(roleCode, customRoleName);
+    const currentRefresh = rotatedTokens?.refreshToken || req.cookies.get(REFRESH_COOKIE_NAME)?.value;
+    if (currentRefresh) {
+      await prisma.refreshToken.updateMany({
+        where: { tokenHash: hashRefreshToken(currentRefresh), revokedAt: null },
+        data: { activeRole: roleCode, activeRoleName: nextRoleName },
+      });
+    }
+
     const updatedUser = {
+      id: session.sub,
       username: session.username,
       name: session.name,
       role: roleCode as AppRole,
-      roleName: resolveRoleName(roleCode, customRoleName),
+      roleName: nextRoleName,
       baseRole: 'SUPERADMIN' as AppRole,
       factory: session.factory,
+      tokenVersion: session.tokenVersion,
+      familyId: session.familyId,
     };
 
-    const token = createSignedSessionToken(updatedUser);
-    const res = NextResponse.json({ user: updatedUser });
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      secure: isHttpsRequest(req),
-      maxAge: 60 * 60 * 12,
+    const nextAccessToken = createAccessToken(updatedUser);
+    const res = NextResponse.json({
+      user: {
+        username: updatedUser.username,
+        name: updatedUser.name,
+        role: updatedUser.role,
+        roleName: updatedUser.roleName,
+        baseRole: updatedUser.baseRole,
+        factory: updatedUser.factory,
+      },
+    });
+    applyAuthCookies(res, req, {
+      accessToken: nextAccessToken,
+      refreshToken: rotatedTokens?.refreshToken,
     });
     return res;
   } catch {

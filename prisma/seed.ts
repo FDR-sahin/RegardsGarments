@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/lib/auth';
 
 const prisma = new PrismaClient();
 
@@ -663,6 +664,68 @@ async function main() {
       where: { code: rule.code },
       update: {},
       create: rule,
+    });
+  }
+
+  // 14. Seed Default Hashed User Accounts (salted scrypt hashes)
+  const seedAccounts = [
+    {
+      username: 'SUPERADMIN',
+      name: 'MD. NAIMUR RAHMAN',
+      email: 'superadmin@regardsgarments.com',
+      password: process.env.SUPERADMIN_PASSWORD || 'Super@2026',
+      role: 'SUPERADMIN',
+    },
+    {
+      username: 'REGARDSTECH',
+      name: 'REGARDS TECH',
+      email: 'merchandiser@regardsgarments.com',
+      password: process.env.MERCHANDISER_PASSWORD || 'Merch@2026',
+      role: 'MERCHANDISER',
+    },
+    {
+      username: 'PLANNER',
+      name: 'KAMAL HOSSAIN',
+      email: 'planner@regardsgarments.com',
+      password: process.env.PLANNER_PASSWORD || 'Plan@2026',
+      role: 'PLANNER',
+    },
+    {
+      username: 'PRODUCTION',
+      name: 'RAFIQUL ISLAM',
+      email: 'production@regardsgarments.com',
+      password: process.env.PRODUCTION_PASSWORD || 'Prod@2026',
+      role: 'PRODUCTION',
+    },
+    {
+      username: 'HRADMIN',
+      name: 'TARIQUL HASAN',
+      email: 'hr@regardsgarments.com',
+      password: process.env.HRADMIN_PASSWORD || 'Hr@2026',
+      role: 'HR_ADMIN',
+    },
+    {
+      username: 'ACCOUNTS',
+      name: 'FARHANA RAHMAN',
+      email: 'accounts@regardsgarments.com',
+      password: process.env.ACCOUNTS_PASSWORD || 'Acc@2026',
+      role: 'ACCOUNTANT',
+    },
+  ];
+
+  for (const acct of seedAccounts) {
+    await prisma.userAccount.upsert({
+      where: { username: acct.username },
+      update: {},
+      create: {
+        username: acct.username,
+        name: acct.name,
+        email: acct.email,
+        passwordHash: hashPassword(acct.password),
+        role: acct.role,
+        factory: 'Regards Fashion Ltd.',
+        isActive: true,
+      },
     });
   }
 

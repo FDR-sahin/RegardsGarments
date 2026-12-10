@@ -547,5 +547,41 @@ model AutomationRule {
   createdAt   DateTime  @default(now())
 }
 
+// 13. Enterprise Authentication, Hashed Passwords & Refresh Token Sessions
+model UserAccount {
+  id                  String    @id @default(uuid())
+  username            String    @unique
+  name                String
+  email               String?   @unique
+  passwordHash        String    // Format: scrypt$<saltHex>$<hashHex>
+  role                String    // SUPERADMIN, MERCHANDISER, PLANNER, PRODUCTION, HR_ADMIN, ACCOUNTANT
+  factory             String    @default("Regards Fashion Ltd.")
+  isActive            Boolean   @default(true)
+  tokenVersion        Int       @default(0)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  refreshTokens       RefreshToken[]
+}
+
+model RefreshToken {
+  id             String      @id @default(uuid())
+  tokenHash      String      @unique // SHA-256 hex digest of opaque refresh token
+  userId         String
+  user           UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId       String      // Token rotation family for reuse detection
+  activeRole     String?     // Allows Super Admin role preview across refreshes
+  activeRoleName String?
+  userAgent      String?
+  ipAddress      String?
+  revokedAt      DateTime?
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+}
+
+
 
 

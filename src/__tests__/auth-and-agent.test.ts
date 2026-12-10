@@ -1,50 +1,121 @@
+/** @jest-environment node */
+
 import {
-  createSignedSessionToken,
-  verifySignedSessionToken,
-  verifyUserCredentials,
+  authenticateUserInDb,
+  createAccessToken,
+  hashPassword,
+  issueTokenPair,
+  revokeRefreshToken,
+  rotateRefreshToken,
+  verifyAccessToken,
+  verifyPassword,
 } from '@/lib/auth';
+import { isEntityWriteAuthorized } from '@/lib/api-guard';
 import { planAgentAction } from '@/lib/erp-agent-actions';
 import { buildGarmentsReportHtml } from '@/lib/erp-export';
 
-describe('Authentication, Signed Session Security & Enhanced AI Agent', () => {
-  test('1. Rejects unknown demo users and invalid passwords; verifies valid Super Admin & Staff logins', () => {
-    expect(verifyUserCredentials('RANDOM_USER', '1234')).toBeNull();
-    expect(verifyUserCredentials('SUPERADMIN', 'wrong-pass')).toBeNull();
-    expect(verifyUserCredentials('SUPERADMIN', '')).toBeNull();
+describe('Enterprise Auth (scrypt + JWT Access + Rotating Refresh), API RBAC & AI Agent', () => {
+  test('1. scrypt password hashing uses unique salts, timing-safe check, and authenticates DB users', async () => {
+    const h1 = hashPassword('Super@2026');
+    const h2 = hashPassword('Super@2026');
+    expect(h1).not.toBe(h2);
+    expect(h1.startsWith('scrypt$')).toBe(true);
+    expect(verifyPassword('Super@2026', h1)).toBe(true);
+    expect(verifyPassword('WrongPass', h1)).toBe(false);
 
-    const superUser = verifyUserCredentials('superadmin', 'Super@2026', 'Regards Fashion Ltd.');
-    expect(superUser).not.toBeNull();
-    expect(superUser?.role).toBe('SUPERADMIN');
-    expect(superUser?.baseRole).toBe('SUPERADMIN');
+    const badUser = await authenticateUserInDb('RANDOM_USER', '1234');
+    expect(badUser.ok).toBe(false);
 
-    const merchUser = verifyUserCredentials('REGARDSTECH', 'Merch@2026');
-    expect(merchUser).not.toBeNull();
-    expect(merchUser?.role).toBe('MERCHANDISER');
-    expect(merchUser?.baseRole).toBe('MERCHANDISER');
+    const badPass = await authenticateUserInDb('SUPERADMIN', 'wrong-pass');
+    expect(badPass.ok).toBe(false);
+
+    const goodSuper = await authenticateUserInDb('superadmin', 'Super@2026', 'Regards Fashion Ltd.');
+    expect(goodSuper.ok).toBe(true);
+    if (goodSuper.ok) {
+      expect(goodSuper.user.role).toBe('SUPERADMIN');
+    }
+
+    const goodMerch = await authenticateUserInDb('REGARDSTECH', 'Merch@2026');
+    expect(goodMerch.ok).toBe(true);
+    if (goodMerch.ok) {
+      expect(goodMerch.user.role).toBe('MERCHANDISER');
+    }
   });
 
-  test('2. Signed session tokens validate intact payloads and reject forged/tampered tokens', () => {
-    const token = createSignedSessionToken({
+  test('2. HS256 JWT Access Token validates intact claims, rejects tampered payloads & expired tokens', () => {
+    const jwt = createAccessToken({
+      id: 'u-1',
       username: 'REGARDSTECH',
       name: 'REGARDS TECH',
       role: 'MERCHANDISER',
       roleName: 'Production Merchandiser',
       baseRole: 'MERCHANDISER',
       factory: 'Regards Fashion Ltd.',
+      tokenVersion: 0,
     });
 
-    const parsed = verifySignedSessionToken(token);
-    expect(parsed?.username).toBe('REGARDSTECH');
-    expect(parsed?.baseRole).toBe('MERCHANDISER');
+    expect(jwt.split('.').length).toBe(3);
+    const claims = verifyAccessToken(jwt);
+    expect(claims?.username).toBe('REGARDSTECH');
+    expect(claims?.baseRole).toBe('MERCHANDISER');
+    expect(claims?.typ).toBe('access');
 
-    // Attempt privilege escalation by swapping baseRole to SUPERADMIN in payload
-    const [enc, sig] = token.split('.');
-    const decoded = JSON.parse(Buffer.from(enc, 'base64url').toString('utf8'));
+    // Attempt privilege escalation by altering JWT payload
+    const [hdr, pay, sig] = jwt.split('.');
+    const decoded = JSON.parse(Buffer.from(pay, 'base64url').toString('utf8'));
     decoded.role = 'SUPERADMIN';
     decoded.baseRole = 'SUPERADMIN';
-    const forgedEnc = Buffer.from(JSON.stringify(decoded), 'utf8').toString('base64url');
-    expect(verifySignedSessionToken(`${forgedEnc}.${sig}`)).toBeNull();
-    expect(verifySignedSessionToken('invalid.token')).toBeNull();
+    const forgedPay = Buffer.from(JSON.stringify(decoded), 'utf8').toString('base64url');
+    expect(verifyAccessToken(`${hdr}.${forgedPay}.${sig}`)).toBeNull();
+
+    // Expired access token rejected
+    const expiredJwt = createAccessToken(
+      {
+        username: 'SUPERADMIN',
+        name: 'MD. NAIMUR RAHMAN',
+        role: 'SUPERADMIN',
+        roleName: 'System Super Admin',
+        baseRole: 'SUPERADMIN',
+        factory: 'Regards Fashion Ltd.',
+      },
+      -10
+    );
+    expect(verifyAccessToken(expiredJwt)).toBeNull();
+  });
+
+  test('2b. Rotating Refresh Tokens work, detect token reuse attacks, and enforce entity RBAC', async () => {
+    const auth = await authenticateUserInDb('SUPERADMIN', 'Super@2026');
+    expect(auth.ok).toBe(true);
+    if (!auth.ok) return;
+
+    const pair1 = await issueTokenPair({ user: auth.user, activeRole: 'ACCOUNTANT' });
+    expect(pair1.user.role).toBe('ACCOUNTANT');
+    expect(pair1.user.baseRole).toBe('SUPERADMIN');
+
+    // Rotate -> preserves Super Admin activeRole and issues new token pair
+    const pair2 = await rotateRefreshToken(pair1.refreshToken);
+    expect(pair2).not.toBeNull();
+    expect(pair2?.user.role).toBe('ACCOUNTANT');
+    expect(pair2?.refreshToken).not.toBe(pair1.refreshToken);
+
+    // Reuse detection: replaying already-rotated pair1 token revokes the entire session family!
+    const replay = await rotateRefreshToken(pair1.refreshToken);
+    expect(replay).toBeNull();
+    const afterReuse = await rotateRefreshToken(pair2!.refreshToken);
+    expect(afterReuse).toBeNull();
+
+    // Clean logout revocation
+    const pair3 = await issueTokenPair({ user: auth.user });
+    await revokeRefreshToken(pair3.refreshToken);
+    expect(await rotateRefreshToken(pair3.refreshToken)).toBeNull();
+
+    // Per-entity RBAC write protection
+    expect(isEntityWriteAuthorized('MERCHANDISER', 'buyer')).toBe(true);
+    expect(isEntityWriteAuthorized('MERCHANDISER', 'payPayrollRun')).toBe(false);
+    expect(isEntityWriteAuthorized('MERCHANDISER', 'voucher')).toBe(false);
+    expect(isEntityWriteAuthorized('ACCOUNTANT', 'voucher')).toBe(true);
+    expect(isEntityWriteAuthorized('ACCOUNTANT', 'buyer')).toBe(false);
+    expect(isEntityWriteAuthorized('SUPERADMIN', 'payPayrollRun')).toBe(true);
   });
 
   test('3. AI Agent handles word-order variations, Bengali filler stripping, and RBAC-guarded navigation', async () => {
